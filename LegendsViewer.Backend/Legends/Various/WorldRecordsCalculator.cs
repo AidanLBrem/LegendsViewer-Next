@@ -110,7 +110,15 @@ public static class WorldRecordsCalculator
             ]
         };
 
-        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, geographyCategory];
+        var artifactCategory = new RecordCategoryDto
+        {
+            Id = "artifacts",
+            Title = "Artifacts & Legendary Weapons",
+            Icon = "mdi-diamond-stone",
+            Cards = CalculateArtifactRecords(world)
+        };
+
+        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, artifactCategory, geographyCategory];
 
         // Highlights for top banner
         dto.Highlights = GenerateHighlights(dto);
@@ -956,6 +964,109 @@ public static class WorldRecordsCalculator
         }
 
         return card;
+    }
+
+    public sealed record ArtifactRecordCounts(int Kills, int Owners, int Thefts, int HostileOwners);
+
+    // Historical figures and entities have separate ID namespaces. Prefer an
+    // identified individual over their affiliation when both are provided.
+    public static ArtifactRecordCounts CountArtifactRecords(Artifact artifact)
+    {
+        var owners = new HashSet<(bool Entity, int Id)>();
+        var hostileOwners = new HashSet<(bool Entity, int Id)>();
+        void AddOwner(HistoricalFigure? figure, Entity? entity = null, bool hostile = false)
+        {
+            if (figure == null && entity == null) return;
+            var key = figure != null ? (false, figure.Id) : (true, entity!.Id);
+            if (key.Item2 < 0) return;
+            owners.Add(key);
+            if (hostile) hostileOwners.Add(key);
+        }
+
+        AddOwner(artifact.Holder);
+        if (artifact.Holder == null && artifact.HolderId >= 0)
+            owners.Add((false, artifact.HolderId));
+
+        int kills = 0;
+        int thefts = 0;
+        foreach (var ev in artifact.Events.DistinctBy(e => e.Id))
+        {
+            switch (ev)
+            {
+                case HfDied death when death.Artifact?.Id == artifact.Id ||
+                                       death.ShooterArtifact?.Id == artifact.Id:
+                    // Only explicit weapon/shooter attribution, not the
+                    // aggregate kills of somebody who happened to own it.
+                    if (string.Equals(artifact.Type, "weapon", StringComparison.OrdinalIgnoreCase) ||
+                        (death.Artifact?.Id == artifact.Id && string.Equals(death.ItemType, "weapon", StringComparison.OrdinalIgnoreCase)) ||
+                        (death.ShooterArtifact?.Id == artifact.Id && string.Equals(death.ShooterItemType, "weapon", StringComparison.OrdinalIgnoreCase)))
+                        kills++;
+                    break;
+                case ArtifactPossessed possession:
+                    AddOwner(possession.HistoricalFigure, possession.SymbolEntity);
+                    AddOwner(possession.FormerHolder);
+                    break;
+                case ArtifactGiven transfer:
+                    AddOwner(transfer.HistoricalFigureGiver, transfer.EntityGiver);
+                    AddOwner(transfer.HistoricalFigureReceiver, transfer.EntityReceiver);
+                    break;
+                case ArtifactFound found:
+                    AddOwner(found.HistoricalFigure);
+                    break;
+                case ArtifactRecovered recovered:
+                    AddOwner(recovered.HistoricalFigure);
+                    break;
+                case ItemStolen stolen:
+                    thefts++;
+                    // A theft by stealth is not necessarily a forcible seizure.
+                    // Only explicit violent circumstances or documented seizure
+                    // methods qualify. A collection link alone is insufficient.
+                    bool forced = stolen.Circumstance is Circumstance.DefeatedHf or
+                        Circumstance.MurderedHf or Circumstance.AbductedHf ||
+                        string.Equals(stolen.TheftMethod, "seized", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(stolen.TheftMethod, "looted", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(stolen.TheftMethod, "taken by force", StringComparison.OrdinalIgnoreCase);
+                    // Entity in this event may be the victim, not the thief.
+                    AddOwner(stolen.Thief, hostile: forced);
+                    break;
+            }
+        }
+        return new ArtifactRecordCounts(kills, owners.Count, thefts, hostileOwners.Count);
+    }
+
+    private static List<RecordCardDto> CalculateArtifactRecords(World world)
+    {
+        var records = world.Artifacts.Select(a => (Artifact: a, Counts: CountArtifactRecords(a))).ToList();
+        RecordCardDto Card(string id, string title, string icon, string metric, string unit,
+            Func<ArtifactRecordCounts, int> selector, string detail)
+        {
+            var card = new RecordCardDto { Id = id, Title = title, Icon = icon, MetricName = metric };
+            int rank = 1;
+            foreach (var row in records.Where(r => selector(r.Counts) > 0)
+                .OrderByDescending(r => selector(r.Counts)).ThenBy(r => r.Artifact.Id).Take(10))
+            {
+                var artifact = row.Artifact;
+                int count = selector(row.Counts);
+                card.Entries.Add(new RecordEntryDto
+                {
+                    Rank = rank++, Id = artifact.Id, Name = artifact.Name, ObjectType = "artifact",
+                    LinkHtml = artifact.ToLink(), Value = $"{count:N0} {unit}", NumericValue = count,
+                    Subtitle = GetArtifactSubtitle(artifact), DetailText = detail
+                });
+            }
+            return card;
+        }
+
+        return [
+            Card("artifact_most_kills", "Deadliest Artifact Weapons", "mdi-sword", "Recorded weapon kills", "kills",
+                c => c.Kills, "Historical death records explicitly attributing the killing weapon or shooter weapon to this artifact."),
+            Card("artifact_most_owners", "Artifacts with Most Owners", "mdi-account-group", "Distinct recorded possessors", "owners",
+                c => c.Owners, "Current holders and recorded possessors, transfer parties, finders, recoverers and thieves; claims and creation alone do not establish possession."),
+            Card("artifact_most_stolen", "Most Stolen Artifacts", "mdi-incognito", "Recorded theft events", "thefts",
+                c => c.Thefts, "Distinct item-stolen events, including thefts by unidentified actors."),
+            Card("artifact_hostile_owners", "Artifacts with Most Hostile Owners", "mdi-sword-cross", "Distinct forcible acquirers", "hostile owners",
+                c => c.HostileOwners, "Known thieves associated with defeat, murder, abduction or an explicit seizure method; ordinary thefts, gifts and inheritance are excluded.")
+        ];
     }
 
     private static RecordCardDto CalculateOldestArtifacts(World world)
