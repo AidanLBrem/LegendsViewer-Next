@@ -37,6 +37,7 @@
           <label for="map-perspective-sort">Sort nations</label>
           <select id="map-perspective-sort" v-model="nationSortKey">
             <option value="sites-desc">Most current sites</option>
+          <option value="extent-desc">Maximum extent (land tiles)</option>
             <option value="population-desc">Population: highest first</option>
             <option value="population-asc">Population: lowest first</option>
             <option value="name-asc">Name: A–Z</option>
@@ -125,7 +126,18 @@
           <option value="name-asc">Name: A–Z</option>
         </select>
         <small>Population order uses the imported populations of current sites, not historical estimates.</small>
+        <div class="nation-expansion-panel__navigation">
+          <button type="button" :disabled="extentBusy || !extentAvailable" @click="calculateMaximumExtent">
+            {{ extentBusy ? 'Calculating…' : maximumExtents ? 'Recalculate maximum extent' : 'Calculate maximum extent' }}
+          </button>
+          <button v-if="extentBusy" type="button" @click="cancelMaximumExtent">Cancel</button>
+        </div>
+        <small v-if="extentStatus" role="status">{{ extentStatus }}</small>
         <div class="nation-expansion-panel__metrics">
+          <div><span>Maximum extent (land tiles)</span>
+            <strong>{{ maximumExtents ? (selectedMaximumExtent?.tiles ?? 0).toLocaleString() : '—' }}</strong></div>
+          <div v-if="selectedMaximumExtent"><span>Maximum extent year</span>
+            <strong>{{ selectedMaximumExtent.year }}</strong></div>
           <div><span>Owned sites in year {{ selectedYear }}</span>
             <strong>{{ nationSnapshot?.sites ?? 0 }}</strong></div>
           <div><span>Estimated land tiles</span>
@@ -144,7 +156,8 @@
         </div>
         <div class="nation-expansion-panel__navigation">
           <button type="button" @click="jumpToNationChange(-1)">Previous change</button>
-          <button type="button" @click="jumpToNationPeak">Peak</button>
+          <button type="button" @click="jumpToNationPeak">Peak sites</button>
+          <button type="button" :disabled="!selectedMaximumExtent" @click="jumpToMaximumExtent">Peak extent</button>
           <button type="button" @click="jumpToNationChange(1)">Next change</button>
         </div>
         <div class="nation-expansion-panel__chart-heading">
@@ -1190,9 +1203,23 @@ export default defineComponent({
     const historyBusy = ref(false);
     const nationExpansionExpanded = ref(true);
     const nationOptions = ref<NationOption[]>([]);
-    const nationSortKey = ref<NationSortKey>('sites-desc');
-    const sortedNationOptions = computed(() => sortNationOptions(nationOptions.value, nationSortKey.value));
+    const nationSortKey = ref<NationSortKey | 'extent-desc'>('sites-desc');
+    const maximumExtents = shallowRef<Map<number, { tiles: number; year: number }> | null>(null);
+    const extentBusy = ref(false);
+    const extentAvailable = ref(false);
+    const extentStatus = ref('');
+    let extentGeneration = 0;
+    const sortedNationOptions = computed(() => {
+      const key = nationSortKey.value;
+      if (key !== 'extent-desc') return sortNationOptions(nationOptions.value, key);
+      if (!maximumExtents.value) return sortNationOptions(nationOptions.value, 'sites-desc');
+      const peaks = maximumExtents.value;
+      return [...nationOptions.value].sort((a, b) =>
+        (peaks.get(b.id)?.tiles ?? 0) - (peaks.get(a.id)?.tiles ?? 0) ||
+        a.name.localeCompare(b.name) || a.id - b.id);
+    });
     const selectedNationId = ref(-1);
+    const selectedMaximumExtent = computed(() => maximumExtents.value?.get(selectedNationId.value));
     const nationHistory = shallowRef<NationExpansionHistory | null>(null);
     const territoryLandTiles = shallowRef(new Map<number, number>());
     const selectedNation = computed(() =>
@@ -1399,6 +1426,76 @@ export default defineComponent({
         else high = mid;
       }
       return territoryChangeYears[Math.max(0, low - 1)] ?? 0;
+    };
+
+    const cancelMaximumExtent = () => {
+      extentGeneration++;
+      extentBusy.value = false;
+      extentStatus.value = 'Maximum extent calculation cancelled.';
+    };
+
+    const calculateMaximumExtent = async () => {
+      if (extentBusy.value || !historyReady.value || !oceanMask || disposed) return;
+      const width = worldStore.world?.width ?? 0;
+      const height = worldStore.world?.height ?? 0;
+      if (!width || !height) return;
+      const mask = oceanMask;
+      const generation = ++extentGeneration;
+      const cancelled = () => disposed || generation !== extentGeneration;
+      const sites = toRaw(worldStore.world?.siteMarkers ?? []) as SiteMarker[];
+      const years = [...new Set([0, ...territoryChangeYears, historyMaxYear.value])].sort((a, b) => a - b);
+      const present = historyMaxYear.value;
+      const peaks = new Map<number, { tiles: number; year: number }>();
+      extentBusy.value = true;
+      try {
+        for (let index = 0; index < years.length; index++) {
+          if (cancelled()) return;
+          const year = years[index];
+          extentStatus.value = `Calculating maximum extent: ${index + 1}/${years.length} snapshots (year ${year})`;
+          await yieldToBrowser();
+          if (cancelled()) return;
+          // Rankings are independent of temporary map visibility filters.
+          const seeds = getTerritorySeeds(sites, year, present);
+          const grid = await createTerritoryGrid(width, height, seeds, yieldToBrowser, cancelled,
+            mask, landComponents ?? undefined, terrainTiles);
+          if (cancelled()) return;
+          if (!grid) throw new Error('Unable to build a historical territory snapshot.');
+          const counts = new Map<number, number>();
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              const id = getTerritoryNationAtTile(grid, width, height, x, y, mask);
+              if (id != null) counts.set(id, (counts.get(id) ?? 0) + 1);
+            }
+            if (y % 32 === 31) {
+              await yieldToBrowser();
+              if (cancelled()) return;
+            }
+          }
+          for (const [id, tiles] of counts) {
+            if (tiles > (peaks.get(id)?.tiles ?? 0)) peaks.set(id, { tiles, year });
+          }
+        }
+        if (cancelled()) return;
+        maximumExtents.value = peaks;
+        extentStatus.value = 'Maximum extent across all nations, including hidden map layers. Earliest year wins ties.';
+      } catch (error) {
+        if (!cancelled()) extentStatus.value = 'Maximum extent calculation failed: ' +
+          (error instanceof Error ? error.message : String(error));
+      } finally {
+        if (!cancelled()) extentBusy.value = false;
+      }
+    };
+
+    watch(nationSortKey, key => {
+      if (key === 'extent-desc' && !maximumExtents.value) void calculateMaximumExtent();
+    });
+
+    const jumpToMaximumExtent = () => {
+      const peak = selectedMaximumExtent.value;
+      if (!peak) return;
+      stopHistoryPlayback();
+      showEstimatedTerritories.value = true;
+      selectedYear.value = peak.year;
     };
 
     const refreshTerritories = async (generation: number) => {
@@ -2262,6 +2359,11 @@ export default defineComponent({
       nationDataMessage.value = '';
       if (nationColorMode.value !== 'Nation') void loadNationData();
       historyReady.value = false;
+      extentGeneration++;
+      extentBusy.value = false;
+      extentAvailable.value = false;
+      extentStatus.value = '';
+      maximumExtents.value = null;
       historyUpdateGeneration++;
       stopHistoryPlayback();
       historyBusy.value = false;
@@ -2430,6 +2532,9 @@ export default defineComponent({
         );
 
         historyReady.value = true;
+        extentAvailable.value = !!oceanMask;
+        if (!extentAvailable.value) extentStatus.value = 'Maximum extent requires the territory terrain mask.';
+        if (nationSortKey.value === 'extent-desc') void calculateMaximumExtent();
 
         // The warfare layer starts unchecked. Load its data only when a user
         // enables it rather than making a potentially huge request on every map open.
@@ -2471,6 +2576,7 @@ export default defineComponent({
 
     onBeforeUnmount(() => {
       disposed = true;
+      extentGeneration++;
       renderGeneration++;
       historyUpdateGeneration++;
       stopHistoryPlayback();
@@ -2513,6 +2619,8 @@ export default defineComponent({
       nationOptions,
       nationSortKey,
       sortedNationOptions,
+      maximumExtents, selectedMaximumExtent, extentBusy, extentAvailable, extentStatus,
+      calculateMaximumExtent, cancelMaximumExtent, jumpToMaximumExtent,
       selectedNationId,
       selectedNation,
       nationHistory,
