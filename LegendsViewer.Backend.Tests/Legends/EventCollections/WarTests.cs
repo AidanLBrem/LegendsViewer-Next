@@ -223,4 +223,32 @@ public class WarTests
 
         Assert.IsFalse(string.IsNullOrEmpty(war.Subtype));
     }
+    [TestMethod]
+    public void CoalitionTimeline_DistinguishesPledgesFromFirstMilitaryAction()
+    {
+        var war = new War([], _mockWorld.Object)
+        {
+            StartYear = 10, EndYear = 30, Attacker = _attacker, Defender = _defender
+        };
+        var ally = new Entity([], _mockWorld.Object) { Id = 3, Name = "Ally" };
+        war.RegisterParticipant(ally, true);
+        var battle = new Battle([], _mockWorld.Object)
+        {
+            Id = 101, StartYear = 20, Attacker = _defender, Defender = ally
+        };
+        war.EventCollections.Add(battle);
+        var pledge = new EntityAllianceFormed([], _mockWorld.Object)
+        {
+            Id = 102, Year = 15, InitiatingEntity = _attacker, JoiningEntity = ally
+        };
+        _attacker.Events.Add(pledge);
+        ally.Events.Add(pledge);
+
+        var member = war.CoalitionMembers.Single(m => m.Id == ally.Id);
+        Assert.AreEqual("Attacking", member.Side);
+        Assert.AreEqual(20, member.FirstYear);
+        Assert.AreEqual(1, member.Engagements);
+        CollectionAssert.AreEqual(new[] { "Alliance pledge", "Battle" },
+            war.CoalitionTimeline.Select(a => a.Kind).ToArray());
+    }
 }
