@@ -793,12 +793,14 @@ public class War : EventCollection, IHasComplexSubtype
             {
                 case "name": Name = Formatting.InitCaps(property.Value); break;
                 case "aggressor_ent_id":
-                    Attacker = world.GetEntity(Convert.ToInt32(property.Value));
-                    RegisterParticipant(Attacker, true);
+                    Entity? aggressor = world.GetEntity(Convert.ToInt32(property.Value));
+                    Attacker ??= aggressor;
+                    RegisterParticipant(aggressor, true);
                     break;
                 case "defender_ent_id":
-                    Defender = world.GetEntity(Convert.ToInt32(property.Value));
-                    RegisterParticipant(Defender, false);
+                    Entity? defender = world.GetEntity(Convert.ToInt32(property.Value));
+                    Defender ??= defender;
+                    RegisterParticipant(defender, false);
                     break;
                 case "involved_enid":
                     RegisterParticipant(world.GetEntity(Convert.ToInt32(property.Value)));
