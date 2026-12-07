@@ -65,7 +65,7 @@ public class CommanderRecordTests
         Assert.AreEqual(1, attacker.Outnumbered.Wins);
         Assert.AreEqual(1, defender.Favored.Battles);
         Assert.AreEqual(0, defender.Favored.Wins);
-        double expectedScore = 100 * Math.Sqrt(0.3) * (2d / 3) / (Math.Sqrt(0.3) + 3) / 11;
+        double expectedScore = 100 * 0.3 * (2d / 3) / (0.3 + 3) / 11;
         Assert.AreEqual(expectedScore, attacker.CommandScore!.Value, 0.00001);
         Assert.AreEqual(-expectedScore, defender.CommandScore!.Value, 0.00001);
         Assert.AreEqual(0L, attacker.OwnDeaths);
@@ -102,7 +102,7 @@ public class CommanderRecordTests
         Assert.AreEqual(50d, attacker.Battles[0].EnemyEffectiveStrength!.Value);
         Assert.AreEqual(1, attacker.Favored.Wins);
         Assert.AreEqual(1, defender.Outnumbered.Battles);
-        double weight = Math.Sqrt(0.35);
+        double weight = 0.35;
         Assert.AreEqual(100 * weight / 3 / (weight + 3) / 11, attacker.CommandScore!.Value, 0.00001);
         Assert.AreEqual(-attacker.CommandScore.Value, defender.CommandScore!.Value, 0.00001);
 
@@ -323,9 +323,9 @@ public class CommanderRecordTests
         attacker.AddBattle(battle, true);
         defender.AddBattle(battle, false);
 
-        // Both went 1-1 at even odds. The 400-troop battle counts twice as much.
-        Assert.AreEqual(100d / 72, attacker.CommandScore!.Value, 0.00001);
-        Assert.AreEqual(-100d / 72, defender.CommandScore!.Value, 0.00001);
+        // Both went 1-1 at even odds. The 400-troop battle counts four times as much.
+        Assert.AreEqual(100d / 32, attacker.CommandScore!.Value, 0.00001);
+        Assert.AreEqual(-100d / 32, defender.CommandScore!.Value, 0.00001);
         Assert.AreEqual(2, attacker.RatedBattles);
     }
 
@@ -345,6 +345,6 @@ public class CommanderRecordTests
             veteran.AddBattle(battle, true);
         }
         Assert.IsTrue(veteran.CommandScore!.Value > novice.CommandScore!.Value);
-        Assert.AreEqual(100 * 1.5 * Math.Sqrt(10) / (3 * Math.Sqrt(10) + 3) * 3 / 13, novice.CommandScore.Value, 0.00001);
+        Assert.AreEqual(100 * 1.5 * 10d / (3 * 10d + 3) * 3 / 13, novice.CommandScore.Value, 0.00001);
     }
 }
