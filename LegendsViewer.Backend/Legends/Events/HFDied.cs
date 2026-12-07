@@ -156,6 +156,7 @@ public class HfDied : WorldEvent, IFeatured
         Region?.AddEvent(this);
         UndergroundRegion?.AddEvent(this);
         Artifact?.AddEvent(this);
+        if (ShooterArtifact != Artifact) ShooterArtifact?.AddEvent(this);
     }
 
     public override string Print(bool link = true, DwarfObject? pov = null)
