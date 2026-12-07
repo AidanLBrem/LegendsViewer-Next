@@ -116,7 +116,7 @@ public record CommanderRecord(int Id, string Name)
 
         RatedBattles++;
         double totalTroops = (double)own + enemy;
-        double weight = Math.Sqrt(totalTroops / 100d);
+        double weight = totalTroops / 100d;
         _weightedWinsAboveExpected += weight * ((won ? 1 : 0) - ownOdds / (ownOdds + enemyOdds));
         _totalBattleWeight += weight;
     }
