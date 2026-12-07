@@ -8,13 +8,23 @@ import DoughnutChart from '../components/DoughnutChart.vue';
 import WarfareGraph from '../components/WarfareGraph.vue';
 import WarfareOverviewCard from '../components/WarfareOverviewCard.vue';
 import ArmyCompositionCard from '../components/ArmyCompositionCard.vue';
-import { computed, ComputedRef } from 'vue';
+import { computed, ref, watch, ComputedRef } from 'vue';
 import { LegendLinkListData } from '../types/legends';
 
 const store = useWarStore()
 const mapStore = useWarMapStore()
 
 
+const coalitionGroups = computed(() => ['Attacking', 'Defending', 'Both sides', 'Unspecified'].map(side => ({
+    side, members: (store.object?.coalitionMembers ?? []).filter(member => member.side === side)
+})));
+const selectedParticipant = ref<number | null>(null);
+watch(() => store.object?.id, () => { selectedParticipant.value = null; });
+const timeline = computed(() => {
+    const member = store.object?.coalitionMembers?.find(m => m.id === selectedParticipant.value);
+    return (store.object?.coalitionTimeline ?? []).filter(action =>
+        !member || action.attackingLink === member.link || action.defendingLink === member.link);
+});
 const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
     { title: 'War Overview', items: store.object?.miscList ?? [], icon: "mdi-swords-crossed", subtitle: "A summary of significant details of this war" },
     { title: 'Battles', items: store.object?.battleList ?? [], icon: "mdi-chess-bishop", subtitle: "Battles shaping the realm’s history" },
@@ -26,6 +36,48 @@ const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
 <template>
     <WorldObjectPage :store="store" :mapStore="mapStore" :object-type="'war'">
         <template v-slot:type-specific-before-table>
+            <v-col v-if="store.object" cols="12">
+                <v-card title="Opposing coalitions" prepend-icon="mdi-swords-crossed" variant="text">
+                    <v-card-text>
+                        <p class="text-body-2 mb-3">The war roster establishes sides, while the first recorded battle or site action establishes when a faction was demonstrably fighting. An alliance pledge alone is not proof of joining this war.</p>
+                        <v-row>
+                            <v-col v-for="group in coalitionGroups.filter(g => g.members.length || g.side === 'Attacking' || g.side === 'Defending')" :key="group.side" cols="12" md="6">
+                                <div class="coalition-heading" :class="group.side.toLowerCase()">{{ group.side }} coalition · {{ group.members.length }}</div>
+                                <v-table density="compact">
+                                    <thead><tr><th>Faction</th><th>First recorded action</th><th>Actions</th></tr></thead>
+                                    <tbody>
+                                        <tr v-for="member in group.members" :key="member.id">
+                                            <td><span v-html="member.link"></span><div class="text-caption">{{ member.principal ? 'Named belligerent' : 'Other participant' }}</div></td>
+                                            <td><template v-if="member.firstYear != null">Year {{ member.firstYear }}<div class="text-caption" v-html="member.firstAction"></div></template><span v-else>Unknown</span></td>
+                                            <td>{{ member.engagements }}</td>
+                                        </tr>
+                                    </tbody>
+                                </v-table>
+                            </v-col>
+                        </v-row>
+                    </v-card-text>
+                </v-card>
+            </v-col>
+            <v-col v-if="store.object" cols="12">
+                <v-card title="War participation timeline" prepend-icon="mdi-timeline-clock-outline" variant="text">
+                    <v-card-text>
+                        <v-select v-model="selectedParticipant" :items="store.object.coalitionMembers ?? []" item-value="id"
+                            :item-title="(m) => m.link.replace(/<[^>]*>/g, '')" label="Filter by faction" clearable density="compact" />
+                        <div class="text-body-2 mb-2">Military actions identify the local attacker and defender, not necessarily their original war roles. Pledges show the parties promising support.</div>
+                        <v-table density="compact" fixed-header height="420">
+                            <thead><tr><th>Year</th><th>Event</th><th>Attacker / initiator</th><th>Defender / ally</th><th>Evidence</th></tr></thead>
+                            <tbody>
+                                <tr v-for="(action, index) in timeline" :key="index">
+                                    <td>{{ action.year }}</td><td>{{ action.kind }}</td>
+                                    <td v-html="action.attackingLink"></td><td v-html="action.defendingLink"></td>
+                                    <td v-html="action.evidence"></td>
+                                </tr>
+                                <tr v-if="!timeline.length"><td colspan="5">No dated participation records found.</td></tr>
+                            </tbody>
+                        </v-table>
+                    </v-card-text>
+                </v-card>
+            </v-col>
             <v-col cols="12" xl="6" lg="12" md="12">
                 <WarfareOverviewCard
                     :attacker-deaths="store.object?.attackerDeathCount"
@@ -136,4 +188,8 @@ const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
     </WorldObjectPage>
 </template>
 
-<style scoped></style>
+<style scoped>
+.coalition-heading { font-weight: 600; padding: 8px 12px; border-inline-start: 4px solid #888; }
+.coalition-heading.attacking { border-color: #c95c5c; }
+.coalition-heading.defending { border-color: #648fd6; }
+</style>

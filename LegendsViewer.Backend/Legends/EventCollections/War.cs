@@ -205,6 +205,89 @@ public class War : EventCollection, IHasComplexSubtype
     [JsonIgnore]
     public int UnattributedSitesCount => SiteOutcomes.Unattributed.Count;
 
+    // A roster establishes a side, not an entry date. Use dated military
+    // evidence and keep mutual-support treaties separate from actual fighting.
+    public sealed record CoalitionMember(int Id, string Link, string Side, bool Principal,
+        int? FirstYear, string? FirstAction, int Engagements);
+    public sealed record CoalitionAction(int Year, string Kind, string AttackingLink,
+        string DefendingLink, string Evidence);
+
+    private sealed class CoalitionAnalysis
+    {
+        public List<CoalitionMember> Members { get; } = [];
+        public List<CoalitionAction> Timeline { get; set; } = [];
+    }
+
+    private CoalitionAnalysis? _coalitions;
+    public List<CoalitionMember> CoalitionMembers => (_coalitions ??= AnalyzeCoalitions()).Members;
+    public List<CoalitionAction> CoalitionTimeline => (_coalitions ??= AnalyzeCoalitions()).Timeline;
+
+    private CoalitionAnalysis AnalyzeCoalitions()
+    {
+        CoalitionAnalysis result = new();
+        var attackers = AttackingParticipants.Concat(new[] { Attacker }.OfType<Entity>()).DistinctBy(e => e.Id).ToList();
+        var defenders = DefendingParticipants.Concat(new[] { Defender }.OfType<Entity>()).DistinctBy(e => e.Id).ToList();
+        var roster = attackers.Concat(defenders).Concat(OtherParticipants).DistinctBy(e => e.Id).ToList();
+
+        // Prefer exact recorded entities; do not use present-day ownership to
+        // assign historical military actions to a different civilization.
+        string Side(Entity e)
+        {
+            bool a = attackers.Any(x => x.Id == e.Id);
+            bool d = defenders.Any(x => x.Id == e.Id);
+            return a && d ? "Both sides" : a ? "Attacking" : d ? "Defending" : "Unspecified";
+        }
+        bool InWar(int year) => year >= 0 && (StartYear < 0 || year >= StartYear) &&
+            (EndYear < 0 || year <= EndYear);
+
+        var actions = Battles.Select(b => (Collection: (EventCollection)b, b.Attacker, b.Defender, Kind: "Battle"))
+            .Concat(Conquerings.Select(c => (Collection: (EventCollection)c, c.Attacker, c.Defender, Kind: "Site action")))
+            .Where(a => InWar(a.Collection.StartYear))
+            .OrderBy(a => a.Collection.StartYear).ThenBy(a => a.Collection.StartSeconds72)
+            .ThenBy(a => a.Collection.Id).ToList();
+
+        foreach (var action in actions)
+        {
+            if (action.Attacker != null && !roster.Any(e => e.Id == action.Attacker.Id)) roster.Add(action.Attacker);
+            if (action.Defender != null && !roster.Any(e => e.Id == action.Defender.Id)) roster.Add(action.Defender);
+            result.Timeline.Add(new CoalitionAction(action.Collection.StartYear, action.Kind,
+                action.Attacker?.ToLink(true, this) ?? "Unknown",
+                action.Defender?.ToLink(true, this) ?? "Unknown", action.Collection.ToLink(true, this)));
+        }
+
+        foreach (var entity in roster)
+        {
+            var engagements = actions.Where(a => a.Attacker?.Id == entity.Id || a.Defender?.Id == entity.Id).ToList();
+            var first = engagements.FirstOrDefault();
+            bool principal = entity.Id == Attacker?.Id || entity.Id == Defender?.Id;
+            result.Members.Add(new CoalitionMember(entity.Id, entity.ToLink(true, this), Side(entity), principal,
+                first.Collection?.StartYear, first.Collection?.ToLink(true, this), engagements.Count));
+        }
+        result.Members.Sort((a, b) =>
+        {
+            int principal = b.Principal.CompareTo(a.Principal);
+            if (principal != 0) return principal;
+            int date = (a.FirstYear ?? int.MaxValue).CompareTo(b.FirstYear ?? int.MaxValue);
+            return date != 0 ? date : a.Id.CompareTo(b.Id);
+        });
+
+        var rosterIds = roster.Select(e => e.Id).ToHashSet();
+        foreach (var treaty in roster.SelectMany(e => e.Events).OfType<EntityAllianceFormed>()
+            .Where(e => InWar(e.Year)).DistinctBy(e => e.Id))
+        {
+            if (treaty.InitiatingEntity == null || !rosterIds.Contains(treaty.InitiatingEntity.Id)) continue;
+            var joining = treaty.JoiningEntities.Concat(new[] { treaty.JoiningEntity }.OfType<Entity>()).DistinctBy(e => e.Id);
+            foreach (var ally in joining.Where(e => rosterIds.Contains(e.Id)))
+            {
+                result.Timeline.Add(new CoalitionAction(treaty.Year, "Alliance pledge",
+                    treaty.InitiatingEntity.ToLink(true, this), ally.ToLink(true, this),
+                    "Mutual support promised; not proof of entry into this war."));
+            }
+        }
+        result.Timeline = result.Timeline.OrderBy(a => a.Year).ToList();
+        return result;
+    }
+
     public List<ListItemDto> MiscList
     {
         get
@@ -710,12 +793,14 @@ public class War : EventCollection, IHasComplexSubtype
             {
                 case "name": Name = Formatting.InitCaps(property.Value); break;
                 case "aggressor_ent_id":
-                    Attacker = world.GetEntity(Convert.ToInt32(property.Value));
-                    RegisterParticipant(Attacker, true);
+                    Entity? aggressor = world.GetEntity(Convert.ToInt32(property.Value));
+                    Attacker ??= aggressor;
+                    RegisterParticipant(aggressor, true);
                     break;
                 case "defender_ent_id":
-                    Defender = world.GetEntity(Convert.ToInt32(property.Value));
-                    RegisterParticipant(Defender, false);
+                    Entity? defender = world.GetEntity(Convert.ToInt32(property.Value));
+                    Defender ??= defender;
+                    RegisterParticipant(defender, false);
                     break;
                 case "involved_enid":
                     RegisterParticipant(world.GetEntity(Convert.ToInt32(property.Value)));

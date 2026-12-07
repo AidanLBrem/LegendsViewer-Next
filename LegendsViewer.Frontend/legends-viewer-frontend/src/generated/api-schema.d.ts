@@ -15853,6 +15853,8 @@ export interface components {
             attackerDeploymentsByRace?: components["schemas"]["ChartDataDto"];
             defenderDeploymentsByRace?: components["schemas"]["ChartDataDto"];
             readonly siteOutcomes?: components["schemas"]["WarfareSiteOutcomesDto"];
+            readonly coalitionMembers?: { id: number; link: string; side: string; principal: boolean; firstYear: number | null; firstAction: string | null; engagements: number }[];
+            readonly coalitionTimeline?: { year: number; kind: string; attackingLink: string; defendingLink: string; evidence: string }[];
             readonly miscList?: components["schemas"]["ListItemDto"][] | null;
             readonly notableDeathLinks?: string[] | null;
             deathsByRace?: components["schemas"]["ChartDataDto"];
