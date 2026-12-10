@@ -33,7 +33,7 @@ public class CreatureInfo
         ["has_any_titan"] = "Titan",
         ["has_any_megabeast"] = "Megabeast",
         ["has_any_demon"] = "Demon",
-        ["has_any_real_world_extinct"] = "Extinct in the real world"
+        ["has_real_world_extinct"] = "Extinct in the real world"
     };
     public string? RecordedTraitSummary
     {
