@@ -24,6 +24,7 @@ public static class WorldRecordsCalculator
             Cards =
             [
                 CalculateTopSlayers(world),
+                CalculateMundaneSlayers(world),
                 CalculateBloodiestBattles(world),
                 CalculateFiercestDuelists(world),
                 CalculateDevastatingRampages(world),
@@ -118,7 +119,15 @@ public static class WorldRecordsCalculator
             Cards = CalculateArtifactRecords(world)
         };
 
-        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, artifactCategory, geographyCategory];
+        var relationshipsCategory = new RecordCategoryDto
+        {
+            Id = "relationships",
+            Title = "Family & Friendships",
+            Icon = "mdi-account-group",
+            Cards = CalculateRelationshipRecords(world)
+        };
+
+        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory];
 
         // Highlights for top banner
         dto.Highlights = GenerateHighlights(dto);
@@ -287,6 +296,137 @@ public static class WorldRecordsCalculator
         }
 
         return card;
+    }
+
+    private static RecordCardDto CalculateMundaneSlayers(World world)
+    {
+        var card = new RecordCardDto
+        {
+            Id = "mundane_slayers",
+            Title = "Most Kills (Mundane Races)",
+            Icon = "mdi-sword",
+            MetricName = "Recorded notable kills by ordinary civilization races"
+        };
+
+        // Use the killer's race, not the victim's. An explicit vanilla race
+        // allowlist avoids admitting procedural or named megabeasts.
+        var mundaneRaces = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "DWARF", "HUMAN", "ELF", "GOBLIN", "KOBOLD"
+        };
+        foreach (var hf in world.HistoricalFigures
+            .Where(h => h.Race != null && mundaneRaces.Contains(h.Race.Id) && !h.IsDeity && !h.Force && h.NotableKills.Count > 0)
+            .OrderByDescending(h => h.NotableKills.Count).ThenBy(h => h.Id).Take(10))
+        {
+            card.Entries.Add(new RecordEntryDto
+            {
+                Rank = card.Entries.Count + 1, Id = hf.Id, Name = hf.Name, ObjectType = "hf",
+                LinkHtml = hf.ToLink(), NumericValue = hf.NotableKills.Count,
+                Value = $"{hf.NotableKills.Count:N0} kills",
+                Race = hf.GetRaceString(), Subtitle = GetHistoricalFigureSubtitle(hf),
+                DetailText = "Recorded notable kills by dwarves, humans, elves, goblins or kobolds; victims may be any race. " +
+                    "Deities, forces of nature and other races are excluded. Anonymous casualties are not included."
+            });
+        }
+        return card;
+    }
+
+    private static List<RecordCardDto> CalculateRelationshipRecords(World world)
+    {
+        // Sparse sets of distinct related IDs; no per-figure scan of the world.
+        var ids = world.HistoricalFigures.Select(h => h.Id).ToHashSet();
+        var children = new Dictionary<int, HashSet<int>>();
+        var spouses = new Dictionary<int, HashSet<int>>();
+        var friends = new Dictionary<int, HashSet<int>>();
+
+        void Add(Dictionary<int, HashSet<int>> index, int subject, int target)
+        {
+            if (subject < 0 || target < 0 || subject == target || !ids.Contains(subject) || !ids.Contains(target)) return;
+            if (!index.TryGetValue(subject, out var set)) index[subject] = set = [];
+            set.Add(target);
+        }
+
+        void AddPair(Dictionary<int, HashSet<int>> index, int a, int b)
+        {
+            Add(index, a, b);
+            Add(index, b, a);
+        }
+
+        void AddFamilyLink(int source, int target, HistoricalFigureLinkType type)
+        {
+            switch (type)
+            {
+                case HistoricalFigureLinkType.Child:
+                    Add(children, source, target);
+                    break;
+                case HistoricalFigureLinkType.Father:
+                case HistoricalFigureLinkType.Mother:
+                    Add(children, target, source);
+                    break;
+                case HistoricalFigureLinkType.Spouse:
+                case HistoricalFigureLinkType.FormerSpouse:
+                case HistoricalFigureLinkType.ExSpouse:
+                case HistoricalFigureLinkType.DeceasedSpouse:
+                    AddPair(spouses, source, target);
+                    break;
+            }
+        }
+
+        foreach (var hf in world.HistoricalFigures)
+        {
+            foreach (var link in hf.RelatedHistoricalFigures)
+                if (link.HistoricalFigure != null)
+                    AddFamilyLink(hf.Id, link.HistoricalFigure.Id, link.Type);
+
+            foreach (var link in hf.VagueRelationships)
+                if (link.Type is VagueRelationshipType.ChildhoodFriend or VagueRelationshipType.WarBuddy
+                    or VagueRelationshipType.AthleteBuddy or VagueRelationshipType.ArtisticBuddy
+                    or VagueRelationshipType.ScholarBuddy)
+                    AddPair(friends, hf.Id, link.HfId);
+
+            // Profiles are directional. Count explicit positive friendship
+            // reputations, not mere meetings, trust, grudges or romance.
+            foreach (var profile in hf.RelationshipProfiles)
+                if (profile.Reputations.Any(r => r.Strength > 0 &&
+                    (r.Type is ReputationType.Buddy or ReputationType.Friendly or ReputationType.Bonded)))
+                    Add(friends, hf.Id, profile.HistoricalFigureId);
+        }
+
+        // Preserve lifetime relationships even when a current link disappeared.
+        foreach (var ev in world.Events)
+        {
+            if (ev is AddHfhfLink added && added.HistoricalFigure != null && added.HistoricalFigureTarget != null)
+                AddFamilyLink(added.HistoricalFigure.Id, added.HistoricalFigureTarget.Id, added.LinkType);
+            else if (ev is RemoveHfHfLink removed && removed.HistoricalFigure != null && removed.HistoricalFigureTarget != null)
+                AddFamilyLink(removed.HistoricalFigure.Id, removed.HistoricalFigureTarget.Id, removed.LinkType);
+        }
+
+        RecordCardDto Card(string id, string title, string icon, string metric, string unit,
+            Dictionary<int, HashSet<int>> index, string detail)
+        {
+            var card = new RecordCardDto { Id = id, Title = title, Icon = icon, MetricName = metric };
+            foreach (var hf in world.HistoricalFigures.Where(h => index.ContainsKey(h.Id))
+                .OrderByDescending(h => index[h.Id].Count).ThenBy(h => h.Id).Take(10))
+            {
+                int count = index[hf.Id].Count;
+                card.Entries.Add(new RecordEntryDto
+                {
+                    Rank = card.Entries.Count + 1, Id = hf.Id, Name = hf.Name, ObjectType = "hf",
+                    LinkHtml = hf.ToLink(), NumericValue = count, Value = $"{count:N0} {unit}",
+                    Race = hf.GetRaceString(), Subtitle = GetHistoricalFigureSubtitle(hf), DetailText = detail
+                });
+            }
+            return card;
+        }
+
+        return [
+            Card("most_children", "Most Children", "mdi-human-child", "Distinct recorded children", "children",
+                children, "Direct children recorded through child or parent links and historical link events; descendants and duplicate links are excluded."),
+            Card("most_spouses", "Most Spouses", "mdi-ring", "Distinct lifetime spouses", "spouses",
+                spouses, "Current, former and deceased spouses, including recorded marriage and divorce links; lovers and remarriages to the same person are not counted separately."),
+            Card("most_friends", "Most Friends", "mdi-account-heart", "Distinct recorded friendship connections", "friends",
+                friends, "Childhood friends, war, athletic, artistic and scholar buddies, and positive buddy, friendly or bonded reputation profiles. This is a proxy from available Legends data; false-friendship events alone do not count.")
+        ];
     }
 
     private static RecordCardDto CalculateBloodiestBattles(World world)
