@@ -31,6 +31,13 @@
               </div>
             </v-list-item-subtitle>
 
+            <div v-if="entry.descriptions?.length" class="mt-2 mb-1">
+              <div v-for="(description, i) in entry.descriptions" :key="i" class="mb-1">
+                <div class="text-caption text-medium-emphasis">{{ description.label }}</div>
+                <div class="text-body-2 figure-description">{{ description.text }}</div>
+              </div>
+            </div>
+
             <template v-slot:append>
               <v-chip color="primary" label size="small" class="ml-3 flex-shrink-0">
                 {{ entry.value }}
@@ -64,6 +71,10 @@ const getRankColor = (rank: number) => {
 </script>
 
 <style scoped>
+.figure-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 :deep(.v-list-item-title),
 :deep(.v-list-item-subtitle) {
   overflow: hidden;
