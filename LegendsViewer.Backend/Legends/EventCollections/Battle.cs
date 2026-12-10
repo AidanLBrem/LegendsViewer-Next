@@ -269,8 +269,6 @@ public class Battle : EventCollection, IHasComplexSubtype
                     string details = side + (deaths.Contains(f.Id) ? " · Died in battle" : "");
                     if (skills.Count > 0)
                         details += "<br>" + (fraction.HasValue ? "Estimated at battle: " : "Export-time skills: ") + string.Join(" · ", skills);
-                    else
-                        details += "<br>No recorded skilled-or-higher combat skills at " + (fraction.HasValue ? "estimated battle time" : "export time");
                     return new ListItemDto { Title = f.ToLink(true, this), Subtitle = details };
                 }).ToList();
         }
