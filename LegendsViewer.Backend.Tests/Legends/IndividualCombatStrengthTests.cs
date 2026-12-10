@@ -141,6 +141,25 @@ public class IndividualCombatStrengthTests
     }
 
     [TestMethod]
+    public void ParticipantShowsImportedSkillsBelowSkilledRank()
+    {
+        using World world = new();
+        var warrior = new HistoricalFigure([
+            new() { Name = "hf_skill", SubProperties = [
+                new() { Name = "skill", Value = "WHIP" }, new() { Name = "total_ip", Value = "1800" }] },
+            new() { Name = "hf_skill", SubProperties = [
+                new() { Name = "skill", Value = "MILITARY_TACTICS" }, new() { Name = "total_ip", Value = "500" }] }
+        ], world) { Race = new CreatureInfo("HUMAN"), BirthYear = 41, DeathYear = 149 };
+        var battle = new Battle([], world) { StartYear = 149 };
+        battle.NotableAttackers.Add(warrior);
+        StringAssert.Contains(battle.NotableParticipants.Single().Subtitle!,
+            "Estimated at battle: Competent Whip · Novice Military Tactics");
+        battle.StartYear = 53;
+        StringAssert.Contains(battle.NotableParticipants.Single().Subtitle!,
+            "Export-time skills: Competent Whip · Novice Military Tactics");
+    }
+
+    [TestMethod]
     public void HallOfFameRanksIndividualsAndExperienceWithStableTies()
     {
         using World world = new();

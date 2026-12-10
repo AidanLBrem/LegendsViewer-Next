@@ -259,16 +259,24 @@ public class Battle : EventCollection, IHasComplexSubtype
                         nonCombatants.Contains(f.Id) ? "Non-combatant" : "Side unknown";
                     decimal? fraction = IndividualCombatStrength.SupportsEstimate(f)
                         ? IndividualCombatStrength.HistoricalSkillFraction(f, StartYear, World?.CurrentYear) : null;
-                    var skills = f.Skills.Where(s => IndividualCombatStrength.IsCombatSkill(s.Name))
+                    var recorded = f.Skills.Where(s => s.Points > 0 && IndividualCombatStrength.IsCombatSkill(s.Name))
                         .GroupBy(s => s.Name.Replace(' ', '_'), StringComparer.OrdinalIgnoreCase)
-                        .Select(g => new Skill(g.Key, (int)(Math.Max(0, g.Max(s => s.Points)) * (fraction ?? 1))))
-                        .Where(s => s.Points >= 2600)
-                        .OrderByDescending(s => s.Points).ThenBy(s => s.Name)
-                        .Select(s => System.Net.WebUtility.HtmlEncode(s.Rank + " " + s.Name.Replace('_', ' ')))
-                        .ToList();
+                        .Select(g => g.MaxBy(s => s.Points)!)
+                        .OrderByDescending(s => s.Points).ThenBy(s => s.Name);
+                    List<string> estimatedSkills = [];
+                    List<string> exportSkills = [];
+                    foreach (var skill in recorded)
+                    {
+                        int estimatedPoints = (int)(skill.Points * (fraction ?? 0));
+                        Skill displayed = estimatedPoints > 0 ? new Skill(skill.Name, estimatedPoints) : skill;
+                        var group = estimatedPoints > 0 ? estimatedSkills : exportSkills;
+                        group.Add(System.Net.WebUtility.HtmlEncode(displayed.Rank + " " + displayed.Name.Replace('_', ' ')));
+                    }
                     string details = side + (deaths.Contains(f.Id) ? " · Died in battle" : "");
-                    if (skills.Count > 0)
-                        details += "<br>" + (fraction.HasValue ? "Estimated at battle: " : "Export-time skills: ") + string.Join(" · ", skills);
+                    if (estimatedSkills.Count > 0)
+                        details += "<br>Estimated at battle: " + string.Join(" · ", estimatedSkills);
+                    if (exportSkills.Count > 0)
+                        details += "<br>Export-time skills: " + string.Join(" · ", exportSkills);
                     return new ListItemDto { Title = f.ToLink(true, this), Subtitle = details };
                 }).ToList();
         }
