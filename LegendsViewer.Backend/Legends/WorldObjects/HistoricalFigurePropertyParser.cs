@@ -50,6 +50,24 @@ public class HistoricalFigurePropertyParser
             case "death_seconds72": _historicalFigure.DeathSeconds72 = Convert.ToInt32(property.Value); break;
             case "name": _historicalFigure.Name = LegendsViewer.Backend.Utilities.Formatting.InitCaps(property.Value.Replace("'", "`")); break;
             case "race": _historicalFigure.Race = _world.GetCreatureInfo(property.Value); break;
+            case "description":
+            case "physical_description":
+            case "appearance_description":
+            case "personality_description":
+            case "appearance":
+            case "personality":
+                // Only explicit text. Do not interpret structured appearance or personality data as prose.
+                if (property.SubProperties is not { Count: > 0 } && !string.IsNullOrWhiteSpace(property.Value))
+                {
+                    string label = property.Name switch
+                    {
+                        "physical_description" or "appearance_description" or "appearance" => "Individual appearance",
+                        "personality_description" or "personality" => "Individual personality",
+                        _ => "Individual description"
+                    };
+                    _historicalFigure.ExportedDescriptions.Add(new FigureDescriptionDto(label, property.Value));
+                }
+                break;
             case "caste": _historicalFigure.Caste = LegendsViewer.Backend.Utilities.Formatting.InitCaps(property.Value); break;
             case "associated_type": _historicalFigure.AssociatedType = LegendsViewer.Backend.Utilities.Formatting.InitCaps(property.Value); break;
             case "deity": _historicalFigure.IsDeity = true; property.Known = true; break;
