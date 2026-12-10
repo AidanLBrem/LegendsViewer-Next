@@ -84,11 +84,40 @@ public class RelationshipRecordTests
         mayor.StartPositionAssignment(null, 5, 0, "mayor");
 
         var family = world.GetFamilies().Values.Single();
-        Assert.AreEqual(2, family.Summary.Id);
+        Assert.AreEqual(queen.Id, family.Summary.Id);
         Assert.AreEqual(1, family.Summary.Monarchs);
         Assert.AreEqual(2, family.Summary.Officeholders);
         Assert.AreEqual(queen.Id, family.Members[0].Id);
         Assert.AreEqual(1, family.Members[0].Offices.Length);
+    }
+
+    [TestMethod]
+    public void DynastiesDoNotAbsorbSpousesRelativesAndBloodlinesOverlap()
+    {
+        using World world = new();
+        var people = Enumerable.Range(1, 8).Select(id => new HistoricalFigure([], world) { Id = id }).ToArray();
+        world.HistoricalFigures.AddRange(people);
+        void Link(int a, int b, HistoricalFigureLinkType type) =>
+            people[a - 1].RelatedHistoricalFigures.Add(new(people[b - 1], type));
+        Link(1, 2, HistoricalFigureLinkType.Child);
+        Link(3, 4, HistoricalFigureLinkType.Child);
+        Link(2, 4, HistoricalFigureLinkType.Spouse);
+        Link(2, 5, HistoricalFigureLinkType.Child);
+        Link(5, 4, HistoricalFigureLinkType.Mother);
+        Link(4, 6, HistoricalFigureLinkType.ExSpouse);
+        Link(6, 7, HistoricalFigureLinkType.Child);
+        Link(8, 3, HistoricalFigureLinkType.Spouse);
+
+        var bloodlines = world.GetFamilies(FamilyKind.Bloodline);
+        CollectionAssert.AreEquivalent(new[] { 1, 2, 5 }, bloodlines[1].Members.Select(m => m.Id).ToArray());
+        CollectionAssert.AreEquivalent(new[] { 3, 4, 5 }, bloodlines[3].Members.Select(m => m.Id).ToArray());
+        var dynasties = world.GetFamilies();
+        CollectionAssert.AreEquivalent(new[] { 1, 2, 4, 5 }, dynasties[1].Members.Select(m => m.Id).ToArray());
+        Assert.AreEqual("Married in", dynasties[1].Members.Single(m => m.Id == 4).Relationship);
+        Assert.AreEqual("Founder", dynasties[1].Members.Single(m => m.Id == 1).Relationship);
+        CollectionAssert.AreEquivalent(new[] { 2, 3, 4, 5, 6, 8 }, dynasties[3].Members.Select(m => m.Id).ToArray());
+        var extended = world.GetFamilies(FamilyKind.Extended);
+        Assert.AreEqual(8, extended.Values.Single().Summary.Size);
     }
 
     [DataTestMethod]

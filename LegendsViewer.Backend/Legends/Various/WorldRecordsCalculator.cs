@@ -141,9 +141,9 @@ public static class WorldRecordsCalculator
             return card;
         }
         relationshipsCategory.Cards.AddRange([
-            FamilyCard("largest_families", "Largest Families", "members", f => f.Size),
-            FamilyCard("royal_families", "Families With the Most Monarchs", "monarchs", f => f.Monarchs),
-            FamilyCard("political_families", "Families With the Most Officeholders", "officeholders", f => f.Officeholders)
+            FamilyCard("largest_families", "Largest Dynasties", "members", f => f.Size),
+            FamilyCard("royal_families", "Dynasties With the Most Monarchs", "monarchs", f => f.Monarchs),
+            FamilyCard("political_families", "Dynasties With the Most Officeholders", "officeholders", f => f.Officeholders)
         ]);
 
         dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory];
