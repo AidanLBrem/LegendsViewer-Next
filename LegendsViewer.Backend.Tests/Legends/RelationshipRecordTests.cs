@@ -76,18 +76,27 @@ public class RelationshipRecordTests
         HistoricalFigure titan = new([], world) { Id = 3, Race = new CreatureInfo("TITAN_1") };
         HistoricalFigure demon = new([], world) { Id = 4, Race = new CreatureInfo("DEMON_1") };
         HistoricalFigure forgotten = new([], world) { Id = 5, Race = new CreatureInfo("FORGOTTEN_BEAST_1") };
-        world.HistoricalFigures.AddRange([dwarf, dragon, titan, demon, forgotten]);
+        HistoricalFigure animalPerson = new([], world) { Id = 6, Race = new CreatureInfo("CRETACEOUS_QUETZALCOATLUS_MAN"), Caste = "FEMALE" };
+        HistoricalFigure antman = new([], world) { Id = 7, Race = new CreatureInfo("ANTMAN") };
+        HistoricalFigure elemental = new([], world) { Id = 8, Race = new CreatureInfo("BLIZZARD_MAN") };
+        HistoricalFigure generated = new([], world) { Id = 9, Race = new CreatureInfo("DEMON_TEST_MAN") };
+        HistoricalFigure animal = new([], world) { Id = 10, Race = new CreatureInfo("DOG") };
+        HistoricalFigure merperson = new([], world) { Id = 11, Race = new CreatureInfo("MERPERSON") };
+        world.HistoricalFigures.AddRange([dwarf, dragon, titan, demon, forgotten, animalPerson, antman, elemental, generated, animal, merperson]);
         dwarf.NotableKills.Add(new HfDied([], world) { Id = 1, HistoricalFigure = dragon, Slayer = dwarf });
-        foreach (var monster in new[] { dragon, titan, demon, forgotten })
+        animalPerson.NotableKills.Add(new HfDied([], world) { Id = 4, HistoricalFigure = demon, Slayer = animalPerson });
+        antman.NotableKills.Add(new HfDied([], world) { Id = 5, HistoricalFigure = titan, Slayer = antman });
+        merperson.NotableKills.Add(new HfDied([], world) { Id = 6, HistoricalFigure = dragon, Slayer = merperson });
+        foreach (var monster in new[] { dragon, titan, demon, forgotten, elemental, generated, animal })
             monster.NotableKills.AddRange([
                 new HfDied([], world) { Id = 2, HistoricalFigure = dwarf, Slayer = monster },
                 new HfDied([], world) { Id = 3, HistoricalFigure = dwarf, Slayer = monster }
             ]);
 
         var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "warfare").Cards;
-        var entry = cards.Single(c => c.Id == "mundane_slayers").Entries.Single();
-        Assert.AreEqual(dwarf.Id, entry.Id);
-        Assert.AreEqual(1d, entry.NumericValue);
-        Assert.AreEqual(5, cards.Single(c => c.Id == "top_slayers").Entries.Count);
+        var entries = cards.Single(c => c.Id == "mundane_slayers").Entries;
+        CollectionAssert.AreEqual(new[] { dwarf.Id, animalPerson.Id, antman.Id, merperson.Id }, entries.Select(e => e.Id).ToArray());
+        Assert.IsTrue(entries.All(e => e.NumericValue == 1d));
+        Assert.AreEqual(10, cards.Single(c => c.Id == "top_slayers").Entries.Count);
     }
 }
