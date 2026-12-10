@@ -50,6 +50,32 @@ public class HistoricalFigure : WorldObject
 
     public CreatureInfo Race { get; set; } = CreatureInfo.Unknown;
     public string Caste { get; set; } = string.Empty;
+
+    // Individual text, when actually present in the imported figure data.
+    [JsonIgnore]
+    public List<FigureDescriptionDto> ExportedDescriptions { get; } = [];
+
+    // Resolve lazily: the creature-stats sidecar is imported after the XML.
+    public List<FigureDescriptionDto> Descriptions
+    {
+        get
+        {
+            var descriptions = new List<FigureDescriptionDto>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Add(string label, string? value)
+            {
+                if (string.IsNullOrWhiteSpace(value)) return;
+                string text = value.Trim();
+                if (seen.Add(text)) descriptions.Add(new(label, text));
+            }
+
+            foreach (var description in ExportedDescriptions)
+                Add(description.Label, description.Text);
+            Add("Creature / caste description", Race?.DescriptionForCaste(Caste));
+            Add("Species description", Race?.Description);
+            return descriptions;
+        }
+    }
     public string AssociatedType { get; set; } = string.Empty;
     public string PreviousRace { get; set; } = string.Empty;
 
