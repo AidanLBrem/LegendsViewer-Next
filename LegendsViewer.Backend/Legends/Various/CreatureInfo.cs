@@ -14,6 +14,38 @@ public class CreatureInfo
     public int? AdultBodySize { get; set; }
     public Dictionary<string, CreatureCasteStats> CasteStats { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string? Description { get; set; }
+
+    // Legends Plus exports flags even when it omits the creature's prose.
+    // Keep only explicitly documented positive flags; absence is not evidence.
+    private readonly HashSet<string> _recordedTraits = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> TraitLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["has_any_large_predator"] = "Large predator",
+        ["has_any_carnivore"] = "Carnivorous",
+        ["has_any_can_swim"] = "Can swim",
+        ["has_any_flier"] = "Can fly",
+        ["has_any_fireimmune"] = "Fire immune",
+        ["has_any_not_fireimmune"] = "Not fire immune",
+        ["has_any_not_living"] = "Nonliving",
+        ["has_any_has_blood"] = "Has blood",
+        ["has_any_grasp"] = "Has grasping body parts",
+        ["has_any_feature_beast"] = "Feature beast",
+        ["has_any_titan"] = "Titan",
+        ["has_any_megabeast"] = "Megabeast",
+        ["has_any_demon"] = "Demon",
+        ["has_real_world_extinct"] = "Extinct in the real world"
+    };
+    public string? RecordedTraitSummary
+    {
+        get
+        {
+            var traits = TraitLabels.Where(p => _recordedTraits.Contains(p.Key)).Select(p => p.Value).ToList();
+            if (_recordedTraits.Contains("all_castes_alive")) traits.Add("All castes are living");
+            if (_recordedTraits.Contains("biome_subterranean_chasm")) traits.Add("Subterranean chasm habitat");
+            if (_recordedTraits.Contains("biome_subterranean_water")) traits.Add("Subterranean water habitat");
+            return traits.Count == 0 ? null : string.Join(" · ", traits);
+        }
+    }
     public string? DescriptionForCaste(string caste) => CasteDescription(caste) ?? Description;
 
     public string? CasteDescription(string caste)
@@ -68,6 +100,9 @@ public class CreatureInfo
                 case "name_plural": NamePlural = string.Intern(Formatting.FormatRace(property.Value)); break;
                 // TODO read the other properties and use them
                 default:
+                    if (TraitLabels.ContainsKey(property.Name) ||
+                        property.Name is "all_castes_alive" or "biome_subterranean_chasm" or "biome_subterranean_water")
+                        _recordedTraits.Add(property.Name);
                     property.Known = true;
                     break;
             }
