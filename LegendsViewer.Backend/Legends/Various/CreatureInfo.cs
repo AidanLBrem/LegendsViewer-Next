@@ -14,16 +14,18 @@ public class CreatureInfo
     public int? AdultBodySize { get; set; }
     public Dictionary<string, CreatureCasteStats> CasteStats { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string? Description { get; set; }
-    public string? DescriptionForCaste(string caste)
+    public string? DescriptionForCaste(string caste) => CasteDescription(caste) ?? Description;
+
+    public string? CasteDescription(string caste)
     {
         if (CasteStats.TryGetValue(caste ?? string.Empty, out var stats) && !string.IsNullOrWhiteSpace(stats.Description))
             return stats.Description;
-        if (CasteStats.Count == 1)
+        if (CasteStats.Count == 1 && (string.IsNullOrWhiteSpace(caste) || CasteStats.ContainsKey("DEFAULT")))
         {
             var description = CasteStats.Values.First().Description;
             if (!string.IsNullOrWhiteSpace(description)) return description;
         }
-        return Description;
+        return null;
     }
 
     public string RecordLabel(string caste, bool includeDescription = true)
