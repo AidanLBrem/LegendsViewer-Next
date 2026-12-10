@@ -9,7 +9,7 @@ public class RelationshipProfileHf
     public int LastMeetYear { get; set; }
     public int LastMeetSeconds72 { get; set; }
     public int Id { get; set; }
-    public int HistoricalFigureId { get; set; }
+    public int HistoricalFigureId { get; set; } = -1;
     public int KnownIdentityId { get; set; } // TODO find the purpose of this property
     public List<Reputation> Reputations { get; set; }
     public RelationShipProfileType Type { get; set; }
