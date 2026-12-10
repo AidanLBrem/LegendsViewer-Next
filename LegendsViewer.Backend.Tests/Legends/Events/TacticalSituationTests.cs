@@ -91,7 +91,48 @@ public class TacticalSituationTests
         var result = evt.Print(link: true);
 
         // Assert
-        Assert.IsTrue(result.Contains("outmanuevered") || result.Contains("outwitted"));
+        StringAssert.Contains(result, "outmaneuvered");
+        StringAssert.Contains(result, "[85]");
+        StringAssert.Contains(result, "[45]");
         Assert.IsTrue(result.Contains("Battlefield"));
+    }
+
+    [TestMethod]
+    public void BattleCommandEventsKeepTiesAndMissingRollsDistinct()
+    {
+        var world = _mockWorld.Object;
+        var battle = new LegendsViewer.Backend.Legends.EventCollections.Battle([], world);
+        var tie = new TacticalSituation([], world)
+        {
+            Id = 2, Year = 6, AttackerTacticsRoll = 0, DefenderTacticsRoll = 0
+        };
+        var incomplete = new TacticalSituation([], world) { Id = 1, Year = 5, DefenderTacticsRoll = 10 };
+        battle.Events.AddRange([tie, incomplete, tie]);
+        var rows = battle.CommandEvents;
+        Assert.AreEqual(2, rows.Count);
+        StringAssert.Contains(rows[0].Title!, "faced");
+        Assert.IsFalse(rows[0].Title!.Contains("[0]"));
+        StringAssert.Contains(rows[1].Title!, "tied on tactics");
+    }
+
+    [TestMethod]
+    public void CommandTimelineDistinguishesGeneralsFromTheWinningTactician()
+    {
+        var world = _mockWorld.Object;
+        var battle = new LegendsViewer.Backend.Legends.EventCollections.Battle([], world);
+        var engagement = new FieldBattle([], world) { Id = 1, AttackerGeneral = _attackerTactician };
+        var tactics = new TacticalSituation([], world)
+        {
+            Id = 2, AttackerTactician = _attackerTactician, DefenderTactician = _defenderTactician,
+            AttackerTacticsRoll = 39, DefenderTacticsRoll = 61, Situation = TacticalSituationType.DefendersStronglyFavored
+        };
+        battle.Events.AddRange([engagement, tactics]);
+        var rows = battle.CommandEvents;
+        StringAssert.Contains(rows[0].Title!, "Defending commander: Unknown commander");
+        string title = rows[1].Title!;
+        Assert.IsTrue(title.IndexOf("Commander Beta", StringComparison.Ordinal) < title.IndexOf("outmaneuvered", StringComparison.Ordinal));
+        StringAssert.Contains(title, "(defending) [61] outmaneuvered");
+        StringAssert.Contains(title, "(attacking) [39]");
+        StringAssert.Contains(rows[1].Subtitle!, "Strong positional advantage for the defenders");
     }
 }

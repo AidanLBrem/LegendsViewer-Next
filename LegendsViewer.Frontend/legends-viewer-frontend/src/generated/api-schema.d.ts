@@ -14566,6 +14566,7 @@ export interface components {
             /** Format: int32 */
             readonly deathCount?: number;
             readonly miscList?: components["schemas"]["ListItemDto"][] | null;
+            readonly commandEvents?: components["schemas"]["ListItemDto"][] | null;
             readonly notableDeathLinks?: string[] | null;
             deathsByRace?: components["schemas"]["ChartDataDto"];
             attackerDeathsByRace?: components["schemas"]["ChartDataDto"];

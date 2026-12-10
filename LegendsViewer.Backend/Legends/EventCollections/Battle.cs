@@ -240,6 +240,38 @@ public class Battle : EventCollection, IHasComplexSubtype
 
     public List<string> NotableDeathLinks => NotableDeaths.ConvertAll(x => x.ToLink(true, this));
 
+    public List<ListItemDto> CommandEvents
+    {
+        get
+        {
+            List<ListItemDto> rows = [];
+            var events = GetSubEvents().Where(e => e is TacticalSituation or FieldBattle or AttackedSite)
+                .DistinctBy(e => e.Id).OrderBy(e => e.Year).ThenBy(e => e.Seconds72).ThenBy(e => e.Id);
+            foreach (var entry in events)
+            {
+                if (entry is TacticalSituation contest)
+                {
+                    rows.Add(new ListItemDto { Title = contest.DescribeContest(true, this),
+                        Subtitle = string.Join(" · ", new[] { entry.Date, contest.PositionalOutcome }.Where(s => s.Length > 0)) });
+                    continue;
+                }
+
+                var (attacker, defender) = entry switch
+                {
+                    FieldBattle engagement => (engagement.AttackerGeneral, engagement.DefenderGeneral),
+                    AttackedSite raid => (raid.AttackerGeneral, raid.DefenderGeneral),
+                    _ => (null, null)
+                };
+                if (attacker == null && defender == null) continue;
+                string attack = attacker?.ToLink(true, this, entry) ?? "Unknown commander";
+                string defense = defender?.ToLink(true, this, entry) ?? "Unknown commander";
+                rows.Add(new ListItemDto { Title = $"Attacking commander: {attack}<br>Defending commander: {defense}",
+                    Subtitle = entry.Date + (entry is FieldBattle ? " · Field battle" : " · Site attack") });
+            }
+            return rows;
+        }
+    }
+
     public List<ListItemDto> NotableParticipants
     {
         get
