@@ -136,8 +136,8 @@ public class IndividualCombatStrengthTests
         StringAssert.Contains(participants[0].Subtitle!, "Estimated at battle:");
         StringAssert.Contains(participants[0].Subtitle!, "Professional");
         Assert.IsFalse(participants[0].Subtitle!.Contains("Mining", StringComparison.OrdinalIgnoreCase));
-        StringAssert.Contains(participants[1].Subtitle!, "Defender");
-        StringAssert.Contains(participants[2].Subtitle!, "Non-combatant");
+        Assert.AreEqual("Defender", participants[1].Subtitle);
+        Assert.AreEqual("Non-combatant", participants[2].Subtitle);
     }
 
     [TestMethod]
