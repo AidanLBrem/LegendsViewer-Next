@@ -71,7 +71,7 @@ public class HistoricalFigure : WorldObject
 
             foreach (var description in ExportedDescriptions)
                 Add(description.Label, description.Text);
-            Add("Creature / caste description", Race?.DescriptionForCaste(Caste));
+            Add("Creature / caste description", Race?.CasteDescription(Caste));
             Add("Species description", Race?.Description);
             return descriptions;
         }
