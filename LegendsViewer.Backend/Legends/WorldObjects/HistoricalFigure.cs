@@ -73,6 +73,8 @@ public class HistoricalFigure : WorldObject
                 Add(description.Label, description.Text);
             Add("Creature / caste description", Race?.CasteDescription(Caste));
             Add("Species description", Race?.Description);
+            if (string.IsNullOrWhiteSpace(Race?.CasteDescription(Caste)) && string.IsNullOrWhiteSpace(Race?.Description))
+                Add("Recorded creature traits (race-level flags, not prose)", Race?.RecordedTraitSummary);
             return descriptions;
         }
     }
