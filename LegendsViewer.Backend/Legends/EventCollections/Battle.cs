@@ -258,7 +258,7 @@ public class Battle : EventCollection, IHasComplexSubtype
 
                 var (attacker, defender) = entry switch
                 {
-                    FieldBattle field => (field.AttackerGeneral, field.DefenderGeneral),
+                    FieldBattle engagement => (engagement.AttackerGeneral, engagement.DefenderGeneral),
                     AttackedSite raid => (raid.AttackerGeneral, raid.DefenderGeneral),
                     _ => (null, null)
                 };
