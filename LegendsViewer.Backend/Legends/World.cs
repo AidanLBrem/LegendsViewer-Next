@@ -180,7 +180,14 @@ public class World : IDisposable, IWorld
                     Log.AppendLine($"Creature statistics import skipped: {ex.Message}");
                 }
             }
+            else
+            {
+                Log.AppendLine($"Creature description sidecar not found: {Path.GetFileName(statsFile)}. Full generated descriptions may be unavailable.");
+            }
         }
+        int describedRaces = CreatureInfos.Count(race => !string.IsNullOrWhiteSpace(race.Description) ||
+            race.CasteStats.Values.Any(caste => !string.IsNullOrWhiteSpace(caste.Description)));
+        Log.AppendLine($"Creature races with descriptive prose: {describedRaces} of {CreatureInfos.Count}.");
         ReadCivilizationEthics(xmlFile);
         if (!string.IsNullOrWhiteSpace(historyFile))
         {
