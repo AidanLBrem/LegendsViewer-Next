@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import client from '../apiClient'
+import type { FigureDescription } from '../types/legends'
 
 export interface RecordEntry {
     rank: number;
@@ -13,6 +14,7 @@ export interface RecordEntry {
     detailText?: string;
     race?: string;
     isSupernatural?: boolean;
+    descriptions?: FigureDescription[];
 }
 
 export interface RecordCard {

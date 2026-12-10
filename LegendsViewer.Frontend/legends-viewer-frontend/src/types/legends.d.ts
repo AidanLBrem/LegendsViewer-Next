@@ -2,6 +2,11 @@ import { components } from '../generated/api-schema'; // Import from the OpenAPI
 
 type ListItemDto = components['schemas']['ListItemDto'];
 
+export interface FigureDescription {
+    label: string;
+    text: string;
+}
+
 export type LegendLinkListData = {
     title: string,
     subtitle: string,

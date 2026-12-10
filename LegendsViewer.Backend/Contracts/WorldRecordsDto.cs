@@ -31,6 +31,8 @@ public class RecordCardDto
     public List<RecordEntryDto> Entries { get; set; } = [];
 }
 
+public record FigureDescriptionDto(string Label, string Text);
+
 public class RecordEntryDto
 {
     public int Rank { get; set; }
@@ -44,4 +46,5 @@ public class RecordEntryDto
     public string? DetailText { get; set; }
     public string Race { get; set; } = string.Empty;
     public bool IsSupernatural { get; set; }
+    public List<FigureDescriptionDto> Descriptions { get; set; } = [];
 }

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import client from "../apiClient"; // Import the global client
 import { paths } from '../generated/api-schema';
 import { components } from '../generated/api-schema'; // Import from the OpenAPI schema
-import { LoadItemsSortOption } from '../types/legends';
+import { LoadItemsSortOption, FigureDescription } from '../types/legends';
 import { UnwrapRef } from 'vue';
 import { useEventFilterStore } from './eventFilterStore';
 
@@ -321,7 +321,7 @@ export const useRiverStore = createWorldObjectStore<components['schemas']['River
 export const useStructureStore = createWorldObjectStore<components['schemas']['Structure']>('Structure', 'object');
 export const useConstructionStore = createWorldObjectStore<components['schemas']['WorldConstruction']>('Construction', 'object');
 export const useMountainPeakStore = createWorldObjectStore<components['schemas']['MountainPeak']>('MountainPeak', 'object');
-export const useHistoricalFigureStore = createWorldObjectStore<components['schemas']['HistoricalFigure']>('HistoricalFigure', 'object');
+export const useHistoricalFigureStore = createWorldObjectStore<components['schemas']['HistoricalFigure'] & { descriptions?: FigureDescription[] }>('HistoricalFigure', 'object');
 export const useEntityStore = createWorldObjectStore<components['schemas']['Entity']>('Entity', 'object');
 export const useDanceFormStore = createWorldObjectStore<components['schemas']['DanceForm']>('DanceForm', 'object');
 export const useMusicalFormStore = createWorldObjectStore<components['schemas']['MusicalForm']>('MusicalForm', 'object');

@@ -129,6 +129,17 @@ public static class WorldRecordsCalculator
 
         dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory];
 
+        // Every historical figure card can display descriptions, regardless
+        // of the metric that brought the figure into the Hall of Fame.
+        var figureEntries = dto.Categories.SelectMany(c => c.Cards)
+            .SelectMany(c => c.Entries).Where(e => e.ObjectType == "hf").ToLookup(e => e.Id);
+        foreach (var hf in world.HistoricalFigures)
+        {
+            if (!figureEntries.Contains(hf.Id)) continue;
+            var descriptions = hf.Descriptions;
+            foreach (var entry in figureEntries[hf.Id]) entry.Descriptions = descriptions;
+        }
+
         // Highlights for top banner
         dto.Highlights = GenerateHighlights(dto);
 
@@ -223,7 +234,7 @@ public static class WorldRecordsCalculator
                 Rank = card.Entries.Count + 1, Id = hf.Id, Name = hf.Name, ObjectType = "hf",
                 LinkHtml = hf.ToLink(), NumericValue = value,
                 Value = $"{value:N0} {(proficiency ? "points" : "estimated strength")}",
-                Race = hf.GetRaceString(), Subtitle = hf.Race?.RecordLabel(hf.Caste),
+                Race = hf.GetRaceString(), Subtitle = hf.Race?.RecordLabel(hf.Caste, includeDescription: false),
                 DetailText = $"Material skills: {points.Material:N0} IP · Defensive skills: {points.Defensive:N0} IP. " +
                     "Export-time skills, not historical battle-time skills. Native skill factors cap at 20,000 IP per group. " +
                     (proficiency ? "Experience total is not a native combat rating." :
@@ -255,7 +266,7 @@ public static class WorldRecordsCalculator
                 LinkHtml = hf.ToLink(), NumericValue = value!.Value,
                 Value = native ? $"{value:N0} strength" : $"{value:N0} cm³",
                 Race = hf.GetRaceString(),
-                Subtitle = hf.Race.RecordLabel(hf.Caste),
+                Subtitle = hf.Race.RecordLabel(hf.Caste, includeDescription: false),
                 DetailText = $"Adult size: {hf.Race.SizeForCaste(hf.Caste)?.ToString("N0") ?? "unknown"} cm³ · Native rating: {hf.Race.NativeForCaste(hf.Caste)?.ToString("N0") ?? "unknown"} · {hf.NotableKills.Count} notable kills. Caste proxy; individual skills, age and transformations not modeled."
             });
         }
