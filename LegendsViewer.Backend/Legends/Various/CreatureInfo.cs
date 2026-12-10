@@ -26,9 +26,9 @@ public class CreatureInfo
         return Description;
     }
 
-    public string RecordLabel(string caste)
+    public string RecordLabel(string caste, bool includeDescription = true)
     {
-        var description = DescriptionForCaste(caste);
+        var description = includeDescription ? DescriptionForCaste(caste) : null;
         var label = string.IsNullOrWhiteSpace(description) ? NameSingular : $"{NameSingular} — {description}";
         return string.IsNullOrWhiteSpace(caste) || string.Equals(caste, "default", StringComparison.OrdinalIgnoreCase)
             ? label : $"{label} · {caste}";
