@@ -305,17 +305,11 @@ public static class WorldRecordsCalculator
             Id = "mundane_slayers",
             Title = "Most Kills (Mundane Races)",
             Icon = "mdi-sword",
-            MetricName = "Recorded notable kills by ordinary civilization races"
+            MetricName = "Recorded notable kills by ordinary races and animal people"
         };
 
-        // Use the killer's race, not the victim's. An explicit vanilla race
-        // allowlist avoids admitting procedural or named megabeasts.
-        var mundaneRaces = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "DWARF", "HUMAN", "ELF", "GOBLIN", "KOBOLD"
-        };
         foreach (var hf in world.HistoricalFigures
-            .Where(h => h.Race != null && mundaneRaces.Contains(h.Race.Id) && !h.IsDeity && !h.Force && h.NotableKills.Count > 0)
+            .Where(h => h.Race != null && IsMundaneRace(h.Race.Id) && !h.IsDeity && !h.Force && h.NotableKills.Count > 0)
             .OrderByDescending(h => h.NotableKills.Count).ThenBy(h => h.Id).Take(10))
         {
             card.Entries.Add(new RecordEntryDto
@@ -324,11 +318,30 @@ public static class WorldRecordsCalculator
                 LinkHtml = hf.ToLink(), NumericValue = hf.NotableKills.Count,
                 Value = $"{hf.NotableKills.Count:N0} kills",
                 Race = hf.GetRaceString(), Subtitle = GetHistoricalFigureSubtitle(hf),
-                DetailText = "Recorded notable kills by dwarves, humans, elves, goblins or kobolds; victims may be any race. " +
+                DetailText = "Recorded notable kills by dwarves, humans, elves, goblins, kobolds or animal people; victims may be any race. " +
                     "Deities, forces of nature and other races are excluded. Anonymous casualties are not included."
             });
         }
         return card;
+    }
+
+    private static bool IsMundaneRace(string raceId)
+    {
+        // Legends exports race IDs, not creature classes. Vanilla animal
+        // people generally have the _MAN suffix (regardless of caste/sex).
+        string id = raceId.ToUpperInvariant();
+        if (id is "DWARF" or "HUMAN" or "ELF" or "GOBLIN" or "KOBOLD" or "ANTMAN" or "MERPERSON")
+            return true;
+
+        // Do not treat elemental or procedurally generated beings as animal
+        // people merely because their identifier happens to end in _MAN.
+        if (id is "BLIZZARD_MAN" || id.StartsWith("ELEMENTMAN", StringComparison.Ordinal) ||
+            id.StartsWith("DEMON", StringComparison.Ordinal) || id.StartsWith("TITAN", StringComparison.Ordinal) ||
+            id.StartsWith("FORGOTTEN_BEAST", StringComparison.Ordinal) || id.StartsWith("MEGABEAST", StringComparison.Ordinal) ||
+            id.StartsWith("WEREBEAST", StringComparison.Ordinal) || id.StartsWith("NIGHT_CREATURE", StringComparison.Ordinal))
+            return false;
+
+        return id.EndsWith("_MAN", StringComparison.Ordinal);
     }
 
     private static List<RecordCardDto> CalculateRelationshipRecords(World world)
