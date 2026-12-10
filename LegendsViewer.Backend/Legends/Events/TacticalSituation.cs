@@ -12,8 +12,8 @@ public class TacticalSituation : WorldEvent
 {
     public HistoricalFigure? AttackerTactician { get; set; }
     public HistoricalFigure? DefenderTactician { get; set; }
-    public int AttackerTacticsRoll { get; set; }
-    public int DefenderTacticsRoll { get; set; }
+    public int? AttackerTacticsRoll { get; set; }
+    public int? DefenderTacticsRoll { get; set; }
     public TacticalSituationType Situation { get; set; }
     public Site? Site { get; set; }
     public int StructureId { get; set; }
@@ -94,73 +94,42 @@ public class TacticalSituation : WorldEvent
         text.Append($" {side} command training {timing} adds {bonus:N0} to the upper bound of each of the two tactical rolls.");
     }
 
+    internal string DescribeContest(bool link, DwarfObject? pov)
+    {
+        string Side(HistoricalFigure? figure, string side, int? roll)
+        {
+            string name = figure?.ToLink(link, pov, this) ?? $"the {side} commander";
+            if (figure != null) name += $" ({side})";
+            return roll.HasValue ? $"{name} [{roll}]" : name;
+        }
+
+        string attacker = Side(AttackerTactician, "attacking", AttackerTacticsRoll);
+        string defender = Side(DefenderTactician, "defending", DefenderTacticsRoll);
+        if (!AttackerTacticsRoll.HasValue || !DefenderTacticsRoll.HasValue)
+            return $"{attacker} faced {defender}";
+        if (AttackerTacticsRoll == DefenderTacticsRoll)
+            return $"{attacker} and {defender} tied on tactics";
+        return AttackerTacticsRoll > DefenderTacticsRoll
+            ? $"{attacker} outmaneuvered {defender}"
+            : $"{defender} outmaneuvered {attacker}";
+    }
+
+    internal string PositionalOutcome => Situation switch
+    {
+        TacticalSituationType.NeitherFavored => "Neither side had a positional advantage",
+        TacticalSituationType.AttackersSlightlyFavored => "Slight positional advantage for the attackers",
+        TacticalSituationType.DefendersSlightlyFavored => "Slight positional advantage for the defenders",
+        TacticalSituationType.AttackersStronglyFavored => "Strong positional advantage for the attackers",
+        TacticalSituationType.DefendersStronglyFavored => "Strong positional advantage for the defenders",
+        _ => ""
+    };
+
     public override string Print(bool link = true, DwarfObject? pov = null)
     {
-        var sb = new StringBuilder();
-        sb.Append(GetYearTime());
-        if (AttackerTactician != null && DefenderTactician != null)
-        {
-            if (AttackerTacticsRoll > DefenderTacticsRoll)
-            {
-                sb.Append(AttackerTactician.ToLink(link, pov, this));
-            }
-            else
-            {
-                sb.Append(DefenderTactician.ToLink(link, pov, this));
-            }
-            if (Situation.ToString().Contains("Strongly"))
-            {
-                sb.Append(" entirely outwitted ");
-            }
-            else
-            {
-                sb.Append(" outmanuevered ");
-            }
-            if (AttackerTacticsRoll > DefenderTacticsRoll)
-            {
-                sb.Append(DefenderTactician?.ToLink(link, pov, this) ?? "an unknown creature");
-            }
-            else
-            {
-                sb.Append(AttackerTactician?.ToLink(link, pov, this) ?? "an unknown creature");
-            }
-        }
-        else if (AttackerTactician != null)
-        {
-            sb.Append(AttackerTactician.ToLink(link, pov, this));
-            sb.Append(" used ");
-            sb.Append(AttackerTacticsRoll > DefenderTacticsRoll ? "good" : "poor");
-            sb.Append(" tactics");
-        }
-        else if (DefenderTactician != null)
-        {
-            sb.Append(DefenderTactician.ToLink(link, pov, this));
-            sb.Append(" used ");
-            sb.Append(AttackerTacticsRoll > DefenderTacticsRoll ? "poor" : "good");
-            sb.Append(" tactics");
-        }
-        else
-        {
-            sb.Append("the forces shifted");
-        }
-        switch (Situation)
-        {
-            case TacticalSituationType.NeitherFavored:
-                sb.Append(", but neither side had a positional advantage");
-                break;
-            case TacticalSituationType.AttackersSlightlyFavored:
-                sb.Append(", but the attackers had a slight positional advantage");
-                break;
-            case TacticalSituationType.DefendersSlightlyFavored:
-                sb.Append(", but the defenders had a slight positional advantage");
-                break;
-            case TacticalSituationType.AttackersStronglyFavored:
-                sb.Append(", and the attackers had a strong positional advantage");
-                break;
-            case TacticalSituationType.DefendersStronglyFavored:
-                sb.Append(", and the defenders had a strong positional advantage");
-                break;
-        }
+        var sb = new StringBuilder(GetYearTime());
+        sb.Append(DescribeContest(link, pov));
+        if (PositionalOutcome.Length > 0)
+            sb.Append(". ").Append(PositionalOutcome);
         if (Site != null)
         {
             sb.Append(" in ");
