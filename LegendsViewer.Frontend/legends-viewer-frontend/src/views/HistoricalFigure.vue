@@ -74,6 +74,19 @@ const afterLists: ComputedRef<LegendLinkListData[]> = computed(() => [
 <template>
     <WorldObjectPage :store="store" :object-type="'hf'">
         <template v-slot:type-specific-before-table>
+            <v-col v-if="store.object?.descriptions?.length" cols="12" xl="8" lg="12">
+                <v-card title="Descriptions" subtitle="Recorded individual and creature descriptions" variant="text">
+                    <template v-slot:prepend>
+                        <v-icon class="mr-2" icon="mdi-text-box-outline" size="32px" />
+                    </template>
+                    <v-card-text>
+                        <div v-for="(description, i) in store.object.descriptions" :key="i" class="mb-4">
+                            <div class="text-caption text-medium-emphasis">{{ description.label }}</div>
+                            <div class="text-body-1 figure-description">{{ description.text }}</div>
+                        </div>
+                    </v-card-text>
+                </v-card>
+            </v-col>
             <template v-for="(list, i) in preBeforeLists" :key="i">
                 <v-col v-if="list?.items.length" cols="12" xl="4" lg="6" md="12">
                     <LegendsCardList :list="list" />
@@ -136,4 +149,9 @@ const afterLists: ComputedRef<LegendLinkListData[]> = computed(() => [
     </WorldObjectPage>
 </template>
 
-<style scoped></style>
+<style scoped>
+.figure-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+</style>
