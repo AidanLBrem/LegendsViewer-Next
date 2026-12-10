@@ -85,7 +85,7 @@ const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
                 </v-col>
             </template>
             <v-col v-if="participants.length" cols="12" xl="4" lg="6" md="12">
-                <v-card title="Notable Participants" :subtitle="`${participants.length} recorded historical figures; skilled or higher combat skills`" height="400" variant="text">
+                <v-card title="Notable Participants" :subtitle="`${participants.length} recorded historical figures`" height="400" variant="text">
                     <template #prepend><v-icon class="mr-2" icon="mdi-account-group" size="32px" /></template>
                     <v-card-text>
                         <v-list height="300" scrollable>

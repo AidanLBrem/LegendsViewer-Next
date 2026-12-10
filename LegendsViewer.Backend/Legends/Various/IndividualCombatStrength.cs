@@ -59,7 +59,9 @@ public static class IndividualCombatStrength
         return MaterialSkills.Contains(token) || DefensiveSkills.Contains(token) ||
             token.Equals("MELEE_COMBAT", StringComparison.OrdinalIgnoreCase) ||
             token.Equals("RANGED_COMBAT", StringComparison.OrdinalIgnoreCase) ||
-            token.Equals("THROW", StringComparison.OrdinalIgnoreCase);
+            token.Equals("THROW", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("MISC_WEAPON", StringComparison.OrdinalIgnoreCase) ||
+            token.Equals("MILITARY_TACTICS", StringComparison.OrdinalIgnoreCase);
     }
 
     public static decimal? HistoricalSkillFraction(HistoricalFigure figure, int battleYear, int? worldYear)
