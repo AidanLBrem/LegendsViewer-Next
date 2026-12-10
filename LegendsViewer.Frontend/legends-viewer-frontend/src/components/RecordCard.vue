@@ -20,7 +20,8 @@
             </template>
 
             <v-list-item-title class="text-truncate">
-              <div v-if="entry.linkHtml" v-html="entry.linkHtml" class="text-truncate"></div>
+              <router-link v-if="entry.objectType === 'families'" :to="`/families/${entry.id}`">{{ entry.name }}</router-link>
+              <div v-else-if="entry.linkHtml" v-html="entry.linkHtml" class="text-truncate"></div>
               <div v-else class="text-truncate">{{ entry.name }}</div>
             </v-list-item-title>
 

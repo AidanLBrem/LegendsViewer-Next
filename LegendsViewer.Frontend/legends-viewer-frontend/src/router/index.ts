@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { retryLazyChunkOnce, clearSuccessfulChunkRetry } from '../utils/chunkRecovery'
 
 const routes = [
+  { path: '/families/:id?', name: 'Families', component: () => import('../views/Families.vue') },
   { path: '/commanders', name: 'Commanders', component: () => import('../views/Commanders.vue') },
   { path: '/conspiracies/:figureId?/:localId?', name: 'Conspiracy Analysis', component: () => import('../views/ConspiracyAnalysis.vue') },
   { path: '/dark-forces/:figureId?', name: 'Dark Forces', component: () => import('../views/DarkForces.vue') },

@@ -127,6 +127,25 @@ public static class WorldRecordsCalculator
             Cards = CalculateRelationshipRecords(world)
         };
 
+        var families = world.GetFamilies().Values.Select(f => f.Summary).ToList();
+        RecordCardDto FamilyCard(string id, string title, string metric, Func<FamilySummary, int> score)
+        {
+            var card = new RecordCardDto { Id = id, Title = title, MetricName = metric, Icon = "mdi-family-tree" };
+            foreach (var f in families.Where(f => score(f) > 0).OrderByDescending(score).ThenBy(f => f.Id).Take(10))
+                card.Entries.Add(new RecordEntryDto
+                {
+                    Rank = card.Entries.Count + 1, Id = f.Id, ObjectType = "families", Name = f.Name,
+                    NumericValue = score(f), Value = $"{score(f):N0} {metric}",
+                    Subtitle = $"{f.Size:N0} members · {f.Monarchs:N0} monarchs · {f.Officeholders:N0} officeholders"
+                });
+            return card;
+        }
+        relationshipsCategory.Cards.AddRange([
+            FamilyCard("largest_families", "Largest Families", "members", f => f.Size),
+            FamilyCard("royal_families", "Families With the Most Monarchs", "monarchs", f => f.Monarchs),
+            FamilyCard("political_families", "Families With the Most Officeholders", "officeholders", f => f.Officeholders)
+        ]);
+
         dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory];
 
         // Every historical figure card can display descriptions, regardless
@@ -398,10 +417,6 @@ public static class WorldRecordsCalculator
 
         foreach (var hf in world.HistoricalFigures)
         {
-            foreach (var link in hf.RelatedHistoricalFigures)
-                if (link.HistoricalFigure != null)
-                    AddFamilyLink(hf.Id, link.HistoricalFigure.Id, link.Type);
-
             foreach (var link in hf.VagueRelationships)
                 if (link.Type is VagueRelationshipType.ChildhoodFriend or VagueRelationshipType.WarBuddy
                     or VagueRelationshipType.AthleteBuddy or VagueRelationshipType.ArtisticBuddy
@@ -416,14 +431,8 @@ public static class WorldRecordsCalculator
                     Add(friends, hf.Id, profile.HistoricalFigureId);
         }
 
-        // Preserve lifetime relationships even when a current link disappeared.
-        foreach (var ev in world.Events)
-        {
-            if (ev is AddHfhfLink added && added.HistoricalFigure != null && added.HistoricalFigureTarget != null)
-                AddFamilyLink(added.HistoricalFigure.Id, added.HistoricalFigureTarget.Id, added.LinkType);
-            else if (ev is RemoveHfHfLink removed && removed.HistoricalFigure != null && removed.HistoricalFigureTarget != null)
-                AddFamilyLink(removed.HistoricalFigure.Id, removed.HistoricalFigureTarget.Id, removed.LinkType);
-        }
+        foreach (var (source, target, type) in FamilyAnalysis.RecordedLinks(world))
+            AddFamilyLink(source, target, type);
 
         RecordCardDto Card(string id, string title, string icon, string metric, string unit,
             Dictionary<int, HashSet<int>> index, string detail)

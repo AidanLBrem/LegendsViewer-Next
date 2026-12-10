@@ -92,6 +92,9 @@ public class World : IDisposable, IWorld
     public StringBuilder Log { get; } = new StringBuilder();
     public ParsingErrors ParsingErrors { get; } = new ParsingErrors();
 
+    private Dictionary<int, HistoricalFamily>? _families;
+    public IReadOnlyDictionary<int, HistoricalFamily> GetFamilies() => _families ??= FamilyAnalysis.Calculate(this);
+
     private WorldRecordsDto? _cachedWorldRecords;
     private IReadOnlyList<DarkForceDto>? _cachedDarkForces;
     public IReadOnlyList<DarkForceDto> GetOrComputeDarkForces() =>
@@ -1240,6 +1243,7 @@ public class World : IDisposable, IWorld
         MainRaces.Clear();
         Log.Clear();
         ParsingErrors.Clear();
+        _families = null;
         _cachedWorldRecords = null;
         _cachedDarkForces = null;
     }
