@@ -59,12 +59,53 @@ public class RelationshipRecordTests
         });
 
         var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "relationships").Cards;
+        var family = world.GetFamilies().Values.Single();
+        Assert.AreEqual(6, family.Summary.Size);
+        Assert.AreEqual(parent.Id, family.Summary.Id);
+        Assert.AreEqual(6d, cards.Single(c => c.Id == "largest_families").Entries.Single().NumericValue);
         Assert.AreEqual(2d, cards.Single(c => c.Id == "most_children").Entries.Single(e => e.Id == parent.Id).NumericValue);
         Assert.AreEqual(3d, cards.Single(c => c.Id == "most_spouses").Entries.Single(e => e.Id == parent.Id).NumericValue);
         var friends = cards.Single(c => c.Id == "most_friends").Entries;
         Assert.AreEqual(2d, friends.Single(e => e.Id == parent.Id).NumericValue);
         Assert.IsFalse(friends.Any(e => e.Id == rival.Id));
         Assert.AreEqual(1d, friends.Single(e => e.Id == friend.Id).NumericValue);
+    }
+
+    [TestMethod]
+    public void RoyalFamiliesCountDistinctMonarchsAndExcludeLocalOfficeholders()
+    {
+        using World world = new();
+        HistoricalFigure queen = new([], world) { Id = 8 };
+        HistoricalFigure mayor = new([], world) { Id = 2 };
+        world.HistoricalFigures.AddRange([queen, mayor]);
+        queen.RelatedHistoricalFigures.Add(new(mayor, HistoricalFigureLinkType.Child));
+        queen.StartPositionAssignment(null, 1, 0, "queen");
+        queen.StartPositionAssignment(null, 20, 0, "queen");
+        mayor.StartPositionAssignment(null, 5, 0, "mayor");
+
+        var family = world.GetFamilies().Values.Single();
+        Assert.AreEqual(2, family.Summary.Id);
+        Assert.AreEqual(1, family.Summary.Monarchs);
+        Assert.AreEqual(2, family.Summary.Officeholders);
+        Assert.AreEqual(queen.Id, family.Members[0].Id);
+        Assert.AreEqual(1, family.Members[0].Offices.Length);
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task FamilyRecordsMatchLoadedWorld(bool includeSupplement)
+    {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        using World world = new();
+        string path = Path.Combine(AppContext.BaseDirectory, "TestData", "Xah_Atho-00005-01-01-");
+        await world.ParseAsync(path + "legends.xml", includeSupplement ? path + "legends_plus.xml" : null, null, null, null);
+        var families = world.GetFamilies();
+        Assert.IsTrue(families.Count > 0);
+        var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "relationships").Cards;
+        var first = cards.Single(c => c.Id == "largest_families").Entries.First();
+        Assert.AreEqual(families.Values.Max(f => f.Summary.Size), (int)first.NumericValue);
+        Assert.AreEqual(families[first.Id].Members.Length, (int)first.NumericValue);
     }
 
     [TestMethod]

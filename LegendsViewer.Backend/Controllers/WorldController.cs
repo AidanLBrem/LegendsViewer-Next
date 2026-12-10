@@ -175,6 +175,14 @@ public class WorldController(IWorld worldDataService, IWorldMapImageGenerator wo
         return Ok(response);
     }
 
+    [HttpGet("families")]
+    public ActionResult<IEnumerable<FamilySummary>> GetFamilies() =>
+        Ok(_worldDataService is World world ? world.GetFamilies().Values.Select(f => f.Summary) : []);
+
+    [HttpGet("families/{id:int}")]
+    public ActionResult<HistoricalFamily> GetFamily(int id) =>
+        _worldDataService is World world && world.GetFamilies().TryGetValue(id, out var family) ? Ok(family) : NotFound();
+
     [HttpGet("records")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult<WorldRecordsDto> GetWorldRecords()
