@@ -4,7 +4,9 @@ using LegendsViewer.Backend.Legends.WorldObjects;
 
 namespace LegendsViewer.Backend.Legends.Various;
 
-public record FamilyMember(int Id, string Name, string[] Offices, bool Royal, bool CivLeader);
+public enum FamilyKind { Dynasty, Bloodline, Extended }
+
+public record FamilyMember(int Id, string Name, string[] Offices, bool Royal, bool CivLeader, string Relationship = "Extended relative");
 public record FamilySummary(int Id, string Name, int Size, int Monarchs, int Leaders, int Officeholders);
 public record HistoricalFamily(FamilySummary Summary, FamilyMember[] Members);
 
@@ -26,9 +28,13 @@ public static class FamilyAnalysis
         }
     }
 
-    public static Dictionary<int, HistoricalFamily> Calculate(World world)
+    public static Dictionary<int, HistoricalFamily> Calculate(World world, FamilyKind kind = FamilyKind.Dynasty)
     {
-        var roots = world.HistoricalFigures.ToDictionary(h => h.Id, h => h.Id);
+        var figures = world.HistoricalFigures.ToDictionary(h => h.Id);
+        var children = new Dictionary<int, HashSet<int>>();
+        var spouses = new Dictionary<int, HashSet<int>>();
+        var hasParent = new HashSet<int>();
+        var roots = figures.Keys.ToDictionary(id => id);
         int Root(int id)
         {
             while (roots[id] != id)
@@ -38,29 +44,93 @@ public static class FamilyAnalysis
             }
             return id;
         }
-
+        static void Add(Dictionary<int, HashSet<int>> index, int from, int to)
+        {
+            if (!index.TryGetValue(from, out var targets)) index[from] = targets = [];
+            targets.Add(to);
+        }
         foreach (var (source, target, type) in RecordedLinks(world))
         {
-            if (type is not (HistoricalFigureLinkType.Mother or HistoricalFigureLinkType.Father or
-                HistoricalFigureLinkType.Child or HistoricalFigureLinkType.Spouse or HistoricalFigureLinkType.ExSpouse
-                or HistoricalFigureLinkType.FormerSpouse or HistoricalFigureLinkType.DeceasedSpouse)) continue;
-            if (!roots.ContainsKey(source) || !roots.ContainsKey(target)) continue;
-            int a = Root(source), b = Root(target);
-            roots[Math.Max(a, b)] = Math.Min(a, b);
+            if (source == target || !figures.ContainsKey(source) || !figures.ContainsKey(target)) continue;
+            switch (type)
+            {
+                case HistoricalFigureLinkType.Mother:
+                case HistoricalFigureLinkType.Father:
+                    Add(children, target, source);
+                    hasParent.Add(source);
+                    break;
+                case HistoricalFigureLinkType.Child:
+                    Add(children, source, target);
+                    hasParent.Add(target);
+                    break;
+                case HistoricalFigureLinkType.Spouse:
+                case HistoricalFigureLinkType.ExSpouse:
+                case HistoricalFigureLinkType.FormerSpouse:
+                case HistoricalFigureLinkType.DeceasedSpouse:
+                    Add(spouses, source, target);
+                    Add(spouses, target, source);
+                    break;
+                default:
+                    continue;
+            }
+            if (kind == FamilyKind.Extended)
+            {
+                int a = Root(source), b = Root(target);
+                roots[Math.Max(a, b)] = Math.Min(a, b);
+            }
         }
 
         var assignments = world.Entities.SelectMany(entity => entity.EntityPositionAssignments
             .Where(a => a.HistoricalFigure != null && a.PositionId >= 0)
             .Select(a => (Figure: a.HistoricalFigure!.Id, Position: new HfPosition(entity, null, null, a.PositionId, ""))))
             .ToLookup(a => a.Figure, a => a.Position);
-        var families = new Dictionary<int, HistoricalFamily>();
-        foreach (var group in world.HistoricalFigures.GroupBy(h => Root(h.Id)).Where(g => g.Count() > 1))
+        var profiles = new Dictionary<int, FamilyMember>();
+        FamilyMember Profile(int id)
         {
-            var members = group.Select(h => Member(h, assignments[h.Id])).OrderByDescending(m => m.Royal).ThenByDescending(m => m.CivLeader)
+            if (!profiles.TryGetValue(id, out var member))
+                profiles[id] = member = Member(figures[id], assignments[id]);
+            return member;
+        }
+        var families = new Dictionary<int, HistoricalFamily>();
+        void Store(int id, IEnumerable<FamilyMember> group, string? name = null)
+        {
+            var members = group.OrderByDescending(m => m.Royal).ThenByDescending(m => m.CivLeader)
                 .ThenByDescending(m => m.Offices.Length).ThenBy(m => m.Id).ToArray();
-            var summary = new FamilySummary(group.Key, $"Family of {members[0].Name}", members.Length,
+            if (members.Length < 2) return;
+            var summary = new FamilySummary(id, name ?? $"Family of {members[0].Name}", members.Length,
                 members.Count(m => m.Royal), members.Count(m => m.CivLeader), members.Count(m => m.Offices.Length > 0));
-            families.Add(group.Key, new HistoricalFamily(summary, members));
+            families.Add(id, new HistoricalFamily(summary, members));
+        }
+        if (kind == FamilyKind.Extended)
+        {
+            foreach (var group in figures.Keys.GroupBy(Root).Where(g => g.Count() > 1))
+                Store(group.Key, group.Select(Profile));
+            return families;
+        }
+
+        // Founders have recorded descendants but no recorded parent. Both parental
+        // lines are followed independently; a person may belong to multiple houses.
+        foreach (int founder in children.Keys.Where(id => !hasParent.Contains(id)).Order())
+        {
+            var blood = new HashSet<int> { founder };
+            var pending = new Stack<int>();
+            pending.Push(founder);
+            while (pending.TryPop(out int current))
+                if (children.TryGetValue(current, out var descendants))
+                    foreach (int child in descendants)
+                        if (blood.Add(child)) pending.Push(child);
+
+            var marriedIn = new HashSet<int>();
+            if (kind == FamilyKind.Dynasty)
+                foreach (int relative in blood)
+                    if (spouses.TryGetValue(relative, out var partners))
+                        foreach (int partner in partners)
+                            if (!blood.Contains(partner)) marriedIn.Add(partner);
+
+            var members = blood.Select(id => Profile(id) with
+                { Relationship = id == founder ? "Founder" : "Blood descendant" })
+                .Concat(marriedIn.Select(id => Profile(id) with { Relationship = "Married in" }));
+            Store(founder, members, $"{kind} of {Profile(founder).Name}");
         }
         return families;
     }
