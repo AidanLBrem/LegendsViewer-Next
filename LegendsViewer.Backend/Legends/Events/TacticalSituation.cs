@@ -1,4 +1,5 @@
 using System.Text;
+using LegendsViewer.Backend.Legends.Various;
 using LegendsViewer.Backend.Legends.Interfaces;
 using LegendsViewer.Backend.Legends.Enums;
 using LegendsViewer.Backend.Legends.Extensions;
@@ -76,6 +77,23 @@ public class TacticalSituation : WorldEvent
         UndergroundRegion.AddEvent(this);
     }
 
+    private void AppendCommandTraining(StringBuilder text, string side, HistoricalFigure? tactician)
+    {
+        if (tactician == null) return;
+        var skills = tactician.Skills
+            .Where(s => s.Name is "Military Tactics" or "Leadership" or "Organization")
+            .GroupBy(s => s.Name)
+            .Select(g => g.Max(s => s.Points))
+            .Where(points => points > 0).ToList();
+        if (skills.Count == 0) return;
+
+        decimal? fraction = IndividualCombatStrength.SupportsEstimate(tactician)
+            ? IndividualCombatStrength.HistoricalSkillFraction(tactician, Year, World?.CurrentYear) : null;
+        long bonus = skills.Sum(points => (long)(points * (fraction ?? 1) / 50));
+        string timing = fraction.HasValue ? "estimated at battle" : "at export";
+        text.Append($" {side} command training {timing} adds {bonus:N0} to the upper bound of each of the two tactical rolls.");
+    }
+
     public override string Print(bool link = true, DwarfObject? pov = null)
     {
         var sb = new StringBuilder();
@@ -150,6 +168,8 @@ public class TacticalSituation : WorldEvent
         }
         sb.Append(PrintParentCollection(link, pov));
         sb.Append(".");
+        AppendCommandTraining(sb, "Attacker", AttackerTactician);
+        AppendCommandTraining(sb, "Defender", DefenderTactician);
         return sb.ToString();
     }
 }
