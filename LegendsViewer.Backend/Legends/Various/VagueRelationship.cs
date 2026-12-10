@@ -5,7 +5,7 @@ namespace LegendsViewer.Backend.Legends.Various;
 
 public class VagueRelationship
 {
-    public int HfId { get; set; } // TODO resolve HF
+    public int HfId { get; set; } = -1; // TODO resolve HF
     public VagueRelationshipType Type { get; set; }
 
     public VagueRelationship(List<Property> properties)

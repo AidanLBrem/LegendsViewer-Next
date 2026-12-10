@@ -1,0 +1,102 @@
+using LegendsViewer.Backend.Legends;
+using LegendsViewer.Backend.Legends.Enums;
+using LegendsViewer.Backend.Legends.Events;
+using LegendsViewer.Backend.Legends.Parser;
+using LegendsViewer.Backend.Legends.Various;
+using LegendsViewer.Backend.Legends.WorldLinks;
+using LegendsViewer.Backend.Legends.WorldObjects;
+
+namespace LegendsViewer.Backend.Tests.Legends;
+
+[TestClass]
+public class RelationshipRecordTests
+{
+    [TestMethod]
+    public void FamilyAndFriendsCountDistinctRecordedFigures()
+    {
+        using World world = new();
+        HistoricalFigure parent = new([], world) { Id = 1 };
+        HistoricalFigure child = new([], world) { Id = 2 };
+        HistoricalFigure otherChild = new([], world) { Id = 3 };
+        HistoricalFigure formerSpouse = new([], world) { Id = 4 };
+        HistoricalFigure spouse = new([], world) { Id = 5 };
+        HistoricalFigure friend = new([], world) { Id = 6 };
+        HistoricalFigure rival = new([], world) { Id = 7 };
+        HistoricalFigure oldSpouse = new([], world) { Id = 8 };
+        HistoricalFigure profileFriend = new([], world) { Id = 9 };
+        world.HistoricalFigures.AddRange([parent, child, otherChild, formerSpouse, spouse, friend, rival, oldSpouse, profileFriend]);
+
+        parent.RelatedHistoricalFigures.AddRange([
+            new(child, HistoricalFigureLinkType.Child),
+            new(child, HistoricalFigureLinkType.Child),
+            new(spouse, HistoricalFigureLinkType.Spouse),
+            new(spouse, HistoricalFigureLinkType.DeceasedSpouse),
+            new(rival, HistoricalFigureLinkType.Lover)
+        ]);
+        child.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.Father));
+        otherChild.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.Mother));
+        formerSpouse.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.ExSpouse));
+        world.Events.Add(new AddHfhfLink([], world)
+        {
+            HistoricalFigure = parent, HistoricalFigureTarget = oldSpouse,
+            LinkType = HistoricalFigureLinkType.Spouse
+        });
+        parent.VagueRelationships.AddRange([
+            new([]) { HfId = friend.Id, Type = VagueRelationshipType.ChildhoodFriend },
+            new([]) { HfId = friend.Id, Type = VagueRelationshipType.WarBuddy },
+            new([]) { HfId = rival.Id, Type = VagueRelationshipType.Grudge },
+            new([]) { HfId = 999, Type = VagueRelationshipType.WarBuddy }
+        ]);
+        parent.RelationshipProfiles.Add(new([], RelationShipProfileType.Historical)
+        {
+            HistoricalFigureId = profileFriend.Id,
+            Reputations = [new(new Property()) { Type = ReputationType.Buddy, Strength = 10 }]
+        });
+        parent.RelationshipProfiles.Add(new([], RelationShipProfileType.Historical)
+        {
+            HistoricalFigureId = friend.Id,
+            Reputations = [new(new Property()) { Type = ReputationType.Friendly, Strength = 10 }]
+        });
+
+        var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "relationships").Cards;
+        Assert.AreEqual(2d, cards.Single(c => c.Id == "most_children").Entries.Single(e => e.Id == parent.Id).NumericValue);
+        Assert.AreEqual(3d, cards.Single(c => c.Id == "most_spouses").Entries.Single(e => e.Id == parent.Id).NumericValue);
+        var friends = cards.Single(c => c.Id == "most_friends").Entries;
+        Assert.AreEqual(2d, friends.Single(e => e.Id == parent.Id).NumericValue);
+        Assert.IsFalse(friends.Any(e => e.Id == rival.Id));
+        Assert.AreEqual(1d, friends.Single(e => e.Id == friend.Id).NumericValue);
+    }
+
+    [TestMethod]
+    public void MundaneKillRankingFiltersKillerNotVictimAndPreservesOverallRanking()
+    {
+        using World world = new();
+        HistoricalFigure dwarf = new([], world) { Id = 1, Race = new CreatureInfo("dwarf") };
+        HistoricalFigure dragon = new([], world) { Id = 2, Race = new CreatureInfo("DRAGON") };
+        HistoricalFigure titan = new([], world) { Id = 3, Race = new CreatureInfo("TITAN_1") };
+        HistoricalFigure demon = new([], world) { Id = 4, Race = new CreatureInfo("DEMON_1") };
+        HistoricalFigure forgotten = new([], world) { Id = 5, Race = new CreatureInfo("FORGOTTEN_BEAST_1") };
+        HistoricalFigure animalPerson = new([], world) { Id = 6, Race = new CreatureInfo("CRETACEOUS_QUETZALCOATLUS_MAN"), Caste = "FEMALE" };
+        HistoricalFigure antman = new([], world) { Id = 7, Race = new CreatureInfo("ANTMAN") };
+        HistoricalFigure elemental = new([], world) { Id = 8, Race = new CreatureInfo("BLIZZARD_MAN") };
+        HistoricalFigure generated = new([], world) { Id = 9, Race = new CreatureInfo("DEMON_TEST_MAN") };
+        HistoricalFigure animal = new([], world) { Id = 10, Race = new CreatureInfo("DOG") };
+        HistoricalFigure merperson = new([], world) { Id = 11, Race = new CreatureInfo("MERPERSON") };
+        world.HistoricalFigures.AddRange([dwarf, dragon, titan, demon, forgotten, animalPerson, antman, elemental, generated, animal, merperson]);
+        dwarf.NotableKills.Add(new HfDied([], world) { Id = 1, HistoricalFigure = dragon, Slayer = dwarf });
+        animalPerson.NotableKills.Add(new HfDied([], world) { Id = 4, HistoricalFigure = demon, Slayer = animalPerson });
+        antman.NotableKills.Add(new HfDied([], world) { Id = 5, HistoricalFigure = titan, Slayer = antman });
+        merperson.NotableKills.Add(new HfDied([], world) { Id = 6, HistoricalFigure = dragon, Slayer = merperson });
+        foreach (var monster in new[] { dragon, titan, demon, forgotten, elemental, generated, animal })
+            monster.NotableKills.AddRange([
+                new HfDied([], world) { Id = 2, HistoricalFigure = dwarf, Slayer = monster },
+                new HfDied([], world) { Id = 3, HistoricalFigure = dwarf, Slayer = monster }
+            ]);
+
+        var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "warfare").Cards;
+        var entries = cards.Single(c => c.Id == "mundane_slayers").Entries;
+        CollectionAssert.AreEqual(new[] { dwarf.Id, animalPerson.Id, antman.Id, merperson.Id }, entries.Select(e => e.Id).ToArray());
+        Assert.IsTrue(entries.All(e => e.NumericValue == 1d));
+        Assert.AreEqual(10, cards.Single(c => c.Id == "top_slayers").Entries.Count);
+    }
+}
