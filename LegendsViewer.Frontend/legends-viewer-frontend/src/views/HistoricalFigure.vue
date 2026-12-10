@@ -74,12 +74,19 @@ const afterLists: ComputedRef<LegendLinkListData[]> = computed(() => [
 <template>
     <WorldObjectPage :store="store" :object-type="'hf'">
         <template v-slot:type-specific-before-table>
-            <v-col v-if="store.object?.descriptions?.length" cols="12" xl="8" lg="12">
+            <v-col v-if="store.object" cols="12" xl="8" lg="12">
                 <v-card title="Descriptions" subtitle="Recorded individual and creature descriptions" variant="text">
                     <template v-slot:prepend>
                         <v-icon class="mr-2" icon="mdi-text-box-outline" size="32px" />
                     </template>
                     <v-card-text>
+                        <div v-if="!store.object.descriptions?.length" class="text-body-2 text-medium-emphasis">
+                            No description text was imported for this figure. To include creature descriptions,
+                            export creature statistics with DFHack and reload the world.
+                        </div>
+                        <div v-else-if="store.object.descriptions.every(d => d.label.startsWith('Recorded creature traits'))" class="text-body-2 text-medium-emphasis mb-3">
+                            Full description text was not exported. Only recorded race-level flags are available.
+                        </div>
                         <div v-for="(description, i) in store.object.descriptions" :key="i" class="mb-4">
                             <div class="text-caption text-medium-emphasis">{{ description.label }}</div>
                             <div class="text-body-1 figure-description">{{ description.text }}</div>
