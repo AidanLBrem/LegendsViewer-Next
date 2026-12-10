@@ -59,6 +59,30 @@ public class CreatureStatsImportTests
     }
 
     [TestMethod]
+    public void RawFlagsProvideLabeledFallbackUntilProseIsImported()
+    {
+        using World world = new();
+        var race = new CreatureInfo([
+            new Property { Name = "creature_id", Value = "FORGOTTEN_BEAST_1" },
+            new Property { Name = "has_any_can_swim" },
+            new Property { Name = "has_any_not_living" },
+            new Property { Name = "biome_subterranean_chasm" }
+        ], world);
+        var figure = new HistoricalFigure([], world) { Race = race, Caste = "Default" };
+        var fallback = figure.Descriptions.Single();
+        StringAssert.Contains(fallback.Label, "not prose");
+        StringAssert.Contains(fallback.Text, "Can swim");
+        StringAssert.Contains(fallback.Text, "Nonliving");
+        StringAssert.Contains(fallback.Text, "Subterranean chasm");
+        Assert.IsFalse(fallback.Text.Contains("Fire immune"));
+
+        race.CasteStats["DEFAULT"] = new("DEFAULT", null, null, "A gigantic feathered serpent.");
+        var prose = figure.Descriptions.Single();
+        Assert.AreEqual("A gigantic feathered serpent.", prose.Text);
+        Assert.IsFalse(prose.Label.Contains("flags"));
+    }
+
+    [TestMethod]
     public void MissingDescriptionsRemainEmpty()
     {
         using World world = new();
