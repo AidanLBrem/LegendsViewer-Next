@@ -270,7 +270,13 @@ public class Battle : EventCollection, IHasComplexSubtype
                         int estimatedPoints = (int)(skill.Points * (fraction ?? 0));
                         Skill displayed = estimatedPoints > 0 ? new Skill(skill.Name, estimatedPoints) : skill;
                         var group = estimatedPoints > 0 ? estimatedSkills : exportSkills;
-                        group.Add(System.Net.WebUtility.HtmlEncode(displayed.Rank + " " + displayed.Name.Replace('_', ' ')));
+                        string label = displayed.Rank + " " + displayed.Name.Replace('_', ' ');
+                        if (displayed.Name.Equals("Melee Combat", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string minimum = displayed.Rank == "Legendary+5" ? "at least " : "";
+                            label += $" ({minimum}+{displayed.DisplayedLevel / 2} in wrestling contests before live-unit modifiers)";
+                        }
+                        group.Add(System.Net.WebUtility.HtmlEncode(label));
                     }
                     string details = side + (deaths.Contains(f.Id) ? " · Died in battle" : "");
                     if (estimatedSkills.Count > 0)

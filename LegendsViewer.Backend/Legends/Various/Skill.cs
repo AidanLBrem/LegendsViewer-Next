@@ -15,20 +15,11 @@ public class Skill
     public string Name { get; set; } = "Unknown Skill";
     public int Points { get; set; }
 
-    public string Rank
-    {
-        get
-        {
-            for (var i = 0; i < PointCutoffs.Length; i++)
-            {
-                if (Points >= PointCutoffs[i])
-                {
-                    return Titles[i];
-                }
-            }
-            return "Unknown";
-        }
-    }
+    // The lowest displayed rank, Dabbling, is level zero.
+    private int RankIndex => Array.FindIndex(PointCutoffs, cutoff => Points >= cutoff);
+    internal int DisplayedLevel => RankIndex < 0 ? 0 : Titles.Length - 1 - RankIndex;
+    public string Rank => RankIndex < 0 ? "Unknown" : Titles[RankIndex];
+
     public Skill(List<Property> properties)
     {
         foreach (Property property in properties)

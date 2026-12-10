@@ -28,9 +28,11 @@ public class IndividualCombatStrengthTests
         var points = IndividualCombatStrength.Points([
             new("axe", int.MaxValue), new("AXE", 100), new("shield", int.MaxValue),
             new("situational_awareness", 500), new("dodging", 18000), new("mining", 99999),
-            new("melee_combat", 99999), new("throw", 99999), new("armor", -10)]);
+            new("melee_combat", 99999), new("military_tactics", 500), new("Military Tactics", 300),
+            new("throw", 99999), new("armor", -10)]);
         Assert.AreEqual(2L * int.MaxValue, points.Material);
         Assert.AreEqual(18500L, points.Defensive);
+        Assert.AreEqual(100499L, points.Experience - points.Total);
         Assert.AreEqual(80L, IndividualCombatStrength.SkillFactor(points.Material));
     }
 
@@ -160,6 +162,24 @@ public class IndividualCombatStrengthTests
     }
 
     [TestMethod]
+    public void TacticalEventUsesOnlyTheNamedCommanderAndTruncatesEachSkill()
+    {
+        using World world = new();
+        var commander = new HistoricalFigure([], world)
+        {
+            Race = new CreatureInfo("HUMAN"), BirthYear = 0, DeathYear = 52,
+            Skills = [new("military_tactics", 999), new("leadership", 99),
+                new("organization", 99), new("melee_combat", 18000)]
+        };
+        var situation = new LegendsViewer.Backend.Legends.Events.TacticalSituation([], world)
+        {
+            AttackerTactician = commander, Year = 32
+        };
+        StringAssert.Contains(situation.Print(false), "Attacker command training estimated at battle adds 9 ");
+        Assert.AreEqual(120d, IndividualCombatStrength.Estimate(120, commander.Skills));
+    }
+
+    [TestMethod]
     public void HallOfFameRanksIndividualsAndExperienceWithStableTies()
     {
         using World world = new();
@@ -168,15 +188,17 @@ public class IndividualCombatStrengthTests
             new([], world) { Id = 1, Name = "Untrained", Race = race },
             new([], world) { Id = 3, Name = "Legendary", Race = race, Skills = [new("axe", 18000)] },
             new([], world) { Id = 2, Name = "Legendary tie", Race = race, Skills = [new("axe", 18000)] },
-            new([], world) { Id = 4, Name = "Craftsman", Race = race, Skills = [new("carpentry", 100000)] }
+            new([], world) { Id = 4, Name = "Craftsman", Race = race, Skills = [new("carpentry", 100000)] },
+            new([], world) { Id = 5, Name = "Tactician", Race = race, Skills = [new("melee_combat", 18000), new("military_tactics", 500)] }
         ]);
         var cards = WorldRecordsCalculator.Calculate(world).Categories.Single(c => c.Id == "warfare").Cards;
         var strength = cards.Single(c => c.Id == "individual_combat");
         Assert.AreEqual(2, strength.Entries[0].Id);
         Assert.AreEqual(129d, strength.Entries[0].NumericValue);
         var proficiency = cards.Single(c => c.Id == "combat_proficiency");
-        Assert.AreEqual(2, proficiency.Entries.Count);
-        Assert.AreEqual(18000d, proficiency.Entries[0].NumericValue);
+        Assert.AreEqual(3, proficiency.Entries.Count);
+        Assert.AreEqual(5, proficiency.Entries[0].Id);
+        Assert.AreEqual(18500d, proficiency.Entries[0].NumericValue);
         Assert.AreEqual(120d, cards.Single(c => c.Id == "native_combat").Entries[0].NumericValue);
     }
 }

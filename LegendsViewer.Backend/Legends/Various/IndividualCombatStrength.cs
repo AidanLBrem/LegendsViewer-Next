@@ -20,22 +20,25 @@ public static class IndividualCombatStrength
     };
 
     public const int AssumedMaterialBonus = 10;
-    public record SkillPoints(long Material, long Defensive)
+    public record SkillPoints(long Material, long Defensive, long Melee = 0, long Tactics = 0)
     {
         public long Total => Material + Defensive;
+        public long Experience => Total + Melee + Tactics;
     }
 
     public static SkillPoints Points(IEnumerable<Skill> skills)
     {
-        long material = 0, defensive = 0;
+        long material = 0, defensive = 0, melee = 0, tactics = 0;
         // Export normally has one entry per token. Avoid inflating duplicate imports.
         foreach (var skill in skills.GroupBy(s => s.Name.Replace(' ', '_'), StringComparer.OrdinalIgnoreCase))
         {
             int points = Math.Max(0, skill.Max(s => s.Points));
             if (MaterialSkills.Contains(skill.Key)) material += points;
             if (DefensiveSkills.Contains(skill.Key)) defensive += points;
+            if (skill.Key.Equals("MELEE_COMBAT", StringComparison.OrdinalIgnoreCase)) melee += points;
+            if (skill.Key.Equals("MILITARY_TACTICS", StringComparison.OrdinalIgnoreCase)) tactics += points;
         }
-        return new(material, defensive);
+        return new(material, defensive, melee, tactics);
     }
 
     public static bool SupportsEstimate(HistoricalFigure figure) =>

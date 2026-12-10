@@ -225,8 +225,8 @@ public static class WorldRecordsCalculator
         var ranked = world.HistoricalFigures
             .Where(h => proficiency || IndividualCombatStrength.SupportsEstimate(h))
             .Select(h => (Figure: h, Points: IndividualCombatStrength.Points(h.Skills), Base: h.Race?.NativeForCaste(h.Caste)))
-            .Where(x => proficiency ? x.Points.Total > 0 : x.Base is > 0)
-            .Select(x => (x.Figure, x.Points, Value: proficiency ? (double)x.Points.Total : IndividualCombatStrength.Estimate(x.Base!.Value, x.Figure.Skills)))
+            .Where(x => proficiency ? x.Points.Experience > 0 : x.Base is > 0)
+            .Select(x => (x.Figure, x.Points, Value: proficiency ? (double)x.Points.Experience : IndividualCombatStrength.Estimate(x.Base!.Value, x.Figure.Skills)))
             .OrderByDescending(x => x.Value).ThenBy(x => x.Figure.Id).Take(10);
         foreach (var (hf, points, value) in ranked)
             card.Entries.Add(new RecordEntryDto
@@ -237,7 +237,7 @@ public static class WorldRecordsCalculator
                 Race = hf.GetRaceString(), Subtitle = hf.Race?.RecordLabel(hf.Caste, includeDescription: false),
                 DetailText = $"Material skills: {points.Material:N0} IP · Defensive skills: {points.Defensive:N0} IP. " +
                     "Export-time skills, not historical battle-time skills. Native skill factors cap at 20,000 IP per group. " +
-                    (proficiency ? "Experience total is not a native combat rating." :
+                    (proficiency ? $"Melee Combat: {points.Melee:N0} IP · Military Tactics: {points.Tactics:N0} IP." :
                     "Estimate uses adult caste strength and a 10-point equipment proxy for the training increment only; actual equipment, age and profession modifiers are not modeled. Missing skills add no bonus. Transformed and undead figures are excluded.")
             });
         return card;

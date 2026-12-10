@@ -98,3 +98,24 @@ for _ in range(200):
     checks += 1
 print(f'{checks} total native checks passed, including 200 specific-item inventory cases (best weapon plus shield and armor).')
 print('Not validated: entity fallback, age-dependent caste helper, live battle simulation.')
+
+# Execute the battle command-skill accumulator with the original HF skill lookup.
+# Stop before the subsequent experience award, which mutates the profile.
+for tactics, leadership, organization in [(0,0,0), (49,49,49), (50,49,51),
+                                         (500,500,500), (18000,3500,149)]:
+    run([(106,tactics), (95,leadership), (74,organization)])
+    u.reg_write(UC_X86_REG_R11, hf)
+    u.reg_write(UC_X86_REG_RBP, stack + 0x400)
+    u.emu_start(0x140133315, 0x140133384, count=1000)
+    assert u.reg_read(UC_X86_REG_RIP) == 0x140133384
+    assert u.reg_read(UC_X86_REG_ESI) == tactics//50 + leadership//50 + organization//50
+
+# Start immediately after the second live-unit skill lookup. EBX already
+# contains half the effective Wrestling level. EAX holds effective Fighter.
+for fighter in range(26):
+    for wrestling in range(26):
+        u.reg_write(UC_X86_REG_EBX, wrestling//2)
+        u.reg_write(UC_X86_REG_EAX, fighter)
+        u.emu_start(0x14065dffa, 0x14065e003, count=8)
+        assert u.reg_read(UC_X86_REG_R9D) == wrestling//2 + fighter//2
+print('5 commander skill-sum and 676 wrestling-contest arithmetic checks passed.')
