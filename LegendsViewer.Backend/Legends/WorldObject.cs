@@ -26,7 +26,11 @@ public abstract class WorldObject : DwarfObject
     [JsonIgnore]
     public IWorld? World { get; }
 
-    public int EventCount => Events.Count;
+    // The event table, count and charts must all use the same event source.
+    [JsonIgnore]
+    public virtual IReadOnlyList<WorldEvent> DisplayEvents => Events;
+
+    public int EventCount => DisplayEvents.Count;
     public int EventCollectionCount => EventCollections.Count;
 
     protected WorldObject()

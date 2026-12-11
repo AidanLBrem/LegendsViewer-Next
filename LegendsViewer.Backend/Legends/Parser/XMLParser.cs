@@ -161,6 +161,9 @@ public class XmlParser : IDisposable
             }
         }
 
+        if (CurrentSection == Section.Events && _xmlPlusParser != null)
+            await _xmlPlusParser.FinishEventsAsync();
+
         ProcessXmlSection(CurrentSection); // Done with section, do post processing
 
         // Move past the end element for the section
