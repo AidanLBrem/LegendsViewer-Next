@@ -4,11 +4,12 @@
       <v-icon class="mr-2" :icon="card.icon || 'mdi-trophy-outline'" size="32px"></v-icon>
     </template>
     <v-card-text>
-      <v-list v-if="card?.entries && card.entries.length > 0" class="ml-12" lines="two">
+      <v-list v-if="card?.entries && card.entries.length > 0" :class="isInheritanceSummary ? '' : 'ml-12'" lines="two">
         <template v-for="entry in card.entries" :key="entry.id + '-' + entry.rank">
           <v-list-item class="px-2">
             <template v-slot:prepend>
               <v-chip
+                v-if="!isInheritanceSummary"
                 :color="getRankColor(entry.rank)"
                 label
                 size="small"
@@ -40,7 +41,8 @@
             </div>
 
             <template v-slot:append>
-              <v-chip color="primary" label size="small" class="ml-3 flex-shrink-0">
+              <span v-if="isInheritanceSummary" class="font-weight-bold ml-3 text-right">{{ entry.value }}</span>
+              <v-chip v-else color="primary" label size="small" class="ml-3 flex-shrink-0">
                 {{ entry.value }}
               </v-chip>
             </template>
@@ -55,11 +57,14 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { RecordCard } from '../stores/worldRecordsStore';
 
-defineProps<{
+const props = defineProps<{
   card: RecordCard;
-}>();
+ }>();
+const isInheritanceSummary = computed(() =>
+  ['inheritance_backfill', 'inheritance_live'].includes(props.card.id));
 
 const getRankColor = (rank: number) => {
   switch (rank) {

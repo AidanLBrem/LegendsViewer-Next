@@ -93,6 +93,12 @@
             GDP and GDP/C proxies represent balance stocks of living affiliated figures, not production or income per year.
             If no balances appear, rerun the updated DFHack creature statistics exporter.
           </v-alert>
+          <v-alert v-if="cat.id === 'inheritance'" type="info" variant="tonal" class="mb-4">
+            Historical backfill totals come from the saved DFHack applied marker, not from guessed balance changes.
+            Net living receipts count funds once; gross transfer hops can count the same funds across generations.
+            Live audit proposals never represent actual payments. Older backfills saved totals only.
+            Update and rerun the creature statistics exporter to read the marker from your current world.
+          </v-alert>
           <v-row>
             <v-col
               v-for="card in cat.cards"
