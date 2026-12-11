@@ -64,7 +64,7 @@ for _, hf in ipairs(df.global.world.history.figures) do
     local skills = hf.info and hf.info.skills
     if skills then
         local value = read_balance(function() return skills.account_balance end)
-        if value ~= nil then table.insert(personal, {hf_id = hf.id, balance = value}) end
+        if value ~= nil then table.insert(personal, {hf_id = hf.id, balance = value, civ_id = hf.civ_id}) end
     end
 end
 for _, entity in ipairs(df.global.world.entities.all) do
@@ -74,6 +74,28 @@ end
 if #personal > 0 then result.personal_accounts = personal end
 if #entities > 0 then result.entity_accounts = entities end
 print(('Read %d personal and %d raw entity accounts (worldgen-only/unsaved)'):format(#personal, #entities))
+-- Trade and gamble events contain actual signed changes, unlike intrigue
+-- relationship events, which identify participants but not payment amounts.
+local transactions = {}
+local trade = df.history_event_tradest
+local gamble = df.history_event_gamblest
+if trade and gamble then
+    for _, ev in ipairs(df.global.world.history.events) do
+        if trade:is_instance(ev) then
+            table.insert(transactions, {event_id = ev.id, hf_id = ev.hf, year = ev.year,
+                kind = 'trade', delta = ev.account_shift, entity_id = ev.entity,
+                source_site_id = ev.source_site, destination_site_id = ev.dest_site})
+        elseif gamble:is_instance(ev) then
+            table.insert(transactions, {event_id = ev.id, hf_id = ev.hf, year = ev.year,
+                kind = 'gambling', delta = ev.account_after - ev.account_before,
+                source_site_id = ev.site})
+        end
+    end
+    -- Explicit availability distinguishes a complete empty event scan from an old export.
+    result.money_events_available = true
+    if #transactions > 0 then result.money_events = transactions end
+end
+print(('Read %d trade and gambling history records'):format(#transactions))
 local file, err = io.open(path, 'w')
 if not file then qerror(tostring(err)) end
 file:write(json.encode(result))

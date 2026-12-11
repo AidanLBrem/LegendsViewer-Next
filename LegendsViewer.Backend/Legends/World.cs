@@ -244,6 +244,7 @@ public class World : IDisposable, IWorld
         ResolveArtifactProperties();
         ResolveArtformEventsProperties();
         ResolveEntityIsMainCiv();
+        CivilizationEconomyAnalysis.Apply(this);
         ResolveRiverProperties();
         ResolveUndergroundRegionProperties();
         ResolveWorldConstructionProperties();

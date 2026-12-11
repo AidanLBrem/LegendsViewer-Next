@@ -11,11 +11,22 @@ public static class WealthImport
         // Validate both collections before assigning any data. Older sidecars omit them.
         var personal = Read(doc.RootElement, "personal_accounts", "hf_id");
         var organizations = Read(doc.RootElement, "entity_accounts", "entity_id");
+        var affiliations = new Dictionary<int, int>();
+        if (doc.RootElement.TryGetProperty("personal_accounts", out var rows))
+            foreach (var row in rows.EnumerateArray())
+                if (row.TryGetProperty("civ_id", out var civ))
+                {
+                    if (civ.ValueKind != JsonValueKind.Number || !civ.TryGetInt32(out int id))
+                        throw new JsonException("Invalid account civilization ID.");
+                    affiliations.Add(row.GetProperty("hf_id").GetInt32(), id);
+                }
+        var transactions = MoneyHistory.Read(doc.RootElement);
         int people = 0, groups = 0;
         foreach (var figure in figures)
             if (personal.TryGetValue(figure.Id, out int balance))
             {
                 figure.AccountBalance = balance;
+                if (affiliations.TryGetValue(figure.Id, out int civId)) figure.AccountCivilizationId = civId;
                 people++;
             }
         foreach (var entity in entities)
@@ -24,6 +35,7 @@ public static class WealthImport
                 entity.AccountBalance = balance;
                 groups++;
             }
+        MoneyHistory.Apply(transactions, figures);
         return (people, groups);
     }
 

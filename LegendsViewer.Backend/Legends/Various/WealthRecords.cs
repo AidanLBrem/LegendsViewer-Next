@@ -42,9 +42,30 @@ public static class WealthRecords
         {
             Id = "wealth", Title = "Wealth & Accounts", Icon = "mdi-cash-multiple",
             Cards = [people, dynasties,
+                CivilizationCard(world, false), CivilizationCard(world, true),
                 EntityCard(world.Entities.Where(e => e.IsCiv), "civilization_accounts", "Civilization Accounts (Experimental)"),
                 EntityCard(world.Entities.Where(e => !e.IsCiv), "organization_accounts", "Other Entity Accounts (Experimental)")]
         };
+    }
+
+    private static RecordCardDto CivilizationCard(World world, bool perCapita)
+    {
+        var card = Card(perCapita ? "civ_wealth_per_hf" : "civ_wealth",
+            perCapita ? "GDP/C Proxy — Historical Figures" : "GDP Proxy — Historical Figures",
+            perCapita ? "Mean known account balance" : "Sum of known living figure balances");
+        var ranked = world.Entities.Where(e => e.IsCiv && e.CivilizationEconomy?.KnownAccounts > 0)
+            .Select(e => (Entity: e, Data: e.CivilizationEconomy!, Value: perCapita ?
+                e.CivilizationEconomy!.WealthPerKnownFigure!.Value : (double)e.CivilizationEconomy!.TotalWealth!.Value))
+            .OrderByDescending(x => x.Value).ThenBy(x => x.Entity.Id).Take(10);
+        foreach (var x in ranked)
+            card.Entries.Add(new RecordEntryDto
+            {
+                Rank = card.Entries.Count + 1, Id = x.Entity.Id, Name = x.Entity.Name, ObjectType = "entity",
+                LinkHtml = x.Entity.ToLink(), NumericValue = x.Value, Value = x.Value.ToString(perCapita ? "N2" : "N0"),
+                Subtitle = $"{x.Data.KnownAccounts:N0}/{x.Data.LivingFigures:N0} living figures with accounts",
+                DetailText = "Balance stock, not annual output; excludes entity accounts, unrecorded population and possessions."
+            });
+        return card;
     }
 
     private static RecordCardDto Card(string id, string title, string metric) =>
