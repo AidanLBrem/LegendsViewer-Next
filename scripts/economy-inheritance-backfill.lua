@@ -225,7 +225,29 @@ local ok, err = pcall(function()
         p.account_balance = row.after
         written[#written+1] = row
     end
-    dfhack.persistent.saveWorldData(KEY,{version=1,year=df.global.cur_year,stats=stats})
+    -- Keep a bounded sample of the largest net account changes for diagnostics.
+    -- This is not a complete per-transfer historical ledger.
+    local sample, gains, losses = {}, {}, {}
+    for _, row in ipairs(changes) do
+        local target = row.after > row.before and gains or losses
+        target[#target+1] = row
+    end
+    local function append_top(rows)
+        table.sort(rows, function(a,b)
+            local x,y = math.abs(a.after-a.before),math.abs(b.after-b.before)
+            if x ~= y then return x > y end
+            return a.id < b.id
+        end)
+        for i=1,math.min(100,#rows) do
+            local row=rows[i]
+            sample[#sample+1] = {id=row.id,before=row.before,after=row.after,
+                living=df.historical_figure.find(row.id).died_year == -1}
+        end
+    end
+    append_top(gains)
+    append_top(losses)
+    dfhack.persistent.saveWorldData(KEY,{version=1,year=df.global.cur_year,stats=stats,
+        account_changes=sample})
 end)
 if not ok then
     for _, row in ipairs(written) do
