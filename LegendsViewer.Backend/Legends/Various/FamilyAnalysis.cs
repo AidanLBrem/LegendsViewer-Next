@@ -5,6 +5,7 @@ using LegendsViewer.Backend.Legends.WorldObjects;
 namespace LegendsViewer.Backend.Legends.Various;
 
 public enum FamilyKind { Dynasty, Bloodline, Extended }
+public enum FamilyInheritance { Patrilineal, Matrilineal, Bilateral }
 
 public record FamilyMember(int Id, string Name, string[] Offices, bool Royal, bool CivLeader, string Relationship = "Extended relative");
 public record FamilySummary(int Id, string Name, int Size, int Monarchs, int Leaders, int Officeholders);
@@ -28,12 +29,25 @@ public static class FamilyAnalysis
         }
     }
 
-    public static Dictionary<int, HistoricalFamily> Calculate(World world, FamilyKind kind = FamilyKind.Dynasty)
+    public static FamilyInheritance ResolveInheritance(FamilyKind kind, FamilyInheritance? inheritance = null) =>
+        kind == FamilyKind.Extended ? FamilyInheritance.Bilateral :
+        inheritance ?? (kind == FamilyKind.Dynasty ? FamilyInheritance.Patrilineal : FamilyInheritance.Bilateral);
+
+    public static Dictionary<int, HistoricalFamily> Calculate(World world, FamilyKind kind = FamilyKind.Dynasty,
+        FamilyInheritance? inheritance = null)
     {
+        var mode = ResolveInheritance(kind, inheritance);
         var figures = world.HistoricalFigures.ToDictionary(h => h.Id);
         var children = new Dictionary<int, HashSet<int>>();
         var spouses = new Dictionary<int, HashSet<int>>();
         var hasParent = new HashSet<int>();
+        var parentRoles = new Dictionary<(int Parent, int Child), int>();
+        const int Father = 1, Mother = 2;
+        void RecordParent(int parent, int child, int role)
+        {
+            var key = (parent, child);
+            parentRoles[key] = parentRoles.GetValueOrDefault(key) | role;
+        }
         var roots = figures.Keys.ToDictionary(id => id);
         int Root(int id)
         {
@@ -55,13 +69,13 @@ public static class FamilyAnalysis
             switch (type)
             {
                 case HistoricalFigureLinkType.Mother:
+                    RecordParent(target, source, Mother);
+                    break;
                 case HistoricalFigureLinkType.Father:
-                    Add(children, target, source);
-                    hasParent.Add(source);
+                    RecordParent(target, source, Father);
                     break;
                 case HistoricalFigureLinkType.Child:
-                    Add(children, source, target);
-                    hasParent.Add(target);
+                    RecordParent(source, target, 0);
                     break;
                 case HistoricalFigureLinkType.Spouse:
                 case HistoricalFigureLinkType.ExSpouse:
@@ -79,6 +93,25 @@ public static class FamilyAnalysis
                 roots[Math.Max(a, b)] = Math.Min(a, b);
             }
         }
+
+        // A child's explicit father/mother link takes precedence over a generic
+        // child link. If only the latter exists, use a known male/female caste;
+        // unknown parent roles cannot establish a sex-specific descent edge.
+        if (kind != FamilyKind.Extended)
+            foreach (var (pair, recordedRole) in parentRoles)
+            {
+                int role = recordedRole;
+                if (role == 0)
+                {
+                    var caste = figures[pair.Parent].Caste;
+                    if (string.Equals(caste, "male", StringComparison.OrdinalIgnoreCase)) role = Father;
+                    else if (string.Equals(caste, "female", StringComparison.OrdinalIgnoreCase)) role = Mother;
+                }
+                if (mode != FamilyInheritance.Bilateral &&
+                    role != (mode == FamilyInheritance.Patrilineal ? Father : Mother)) continue;
+                Add(children, pair.Parent, pair.Child);
+                hasParent.Add(pair.Child);
+            }
 
         var assignments = world.Entities.SelectMany(entity => entity.EntityPositionAssignments
             .Where(a => a.HistoricalFigure != null && a.PositionId >= 0)
@@ -108,8 +141,8 @@ public static class FamilyAnalysis
             return families;
         }
 
-        // Founders have recorded descendants but no recorded parent. Both parental
-        // lines are followed independently; a person may belong to multiple houses.
+        // Founders have descendants but no parent in the selected descent graph.
+        // Children of either sex belong; only matching parental roles transmit membership.
         foreach (int founder in children.Keys.Where(id => !hasParent.Contains(id)).Order())
         {
             var blood = new HashSet<int> { founder };
