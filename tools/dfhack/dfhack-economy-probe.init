@@ -1,0 +1,2 @@
+# Optional read-only probe; copy into dfhack-config/init/.
+economy-worldgen-probe start
