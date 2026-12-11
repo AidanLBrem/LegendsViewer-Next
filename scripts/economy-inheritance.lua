@@ -261,7 +261,9 @@ local s = load()
 if command == 'start' then
     local mode = args[2] or 'audit'
     if mode ~= 'audit' and mode ~= 'apply' then qerror('Choose audit or apply.') end
+    local ever_applied = s and (s.ever_applied or s.mode == 'apply')
     if not s or s.mode ~= mode then s = initial(mode) end
+    s.ever_applied = ever_applied or mode == 'apply'
     s.enabled = true
     save(s)
     schedule()

@@ -38,3 +38,5 @@ DFHack 53.17-r1 Lua API (world persistent data, state hooks, timeout): https://d
 Native types: https://github.com/DFHack/df-structures/blob/master/df.history_figure.xml and https://github.com/DFHack/df-structures/blob/master/df.history_event.xml
 
 Live tests needed: off-site and on-site death, save/reload, no heirs, several heirs, missing skill profiles, integer cap, and no double payment. Pure split logic has a standalone mock test.
+
+For retroactive redistribution of old estates, run [historical inheritance backfill](economy-inheritance-backfill.md) before first activating apply mode.
