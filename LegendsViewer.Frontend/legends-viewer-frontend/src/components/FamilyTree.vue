@@ -4,7 +4,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, ref } from 'vue';
+import { defineComponent, onMounted, onBeforeUnmount, ref } from 'vue';
 import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
 
@@ -31,6 +31,9 @@ export default defineComponent({
     },
     setup(props) {
         const cy = ref<HTMLDivElement | null>(null);
+
+        let graph: cytoscape.Core | undefined;
+        onBeforeUnmount(() => graph?.destroy());
 
         onMounted(() => {
             if (cy.value) {
@@ -145,6 +148,9 @@ export default defineComponent({
                                 'padding-left': '36px',
                             },
                         },
+                        { selector: 'node.livingMember', style: { 'background-color': '#276451', 'padding-left': '8px', 'padding-right': '8px' } },
+                        { selector: 'node.deceasedMember', style: { 'background-color': '#505669', 'padding-left': '8px', 'padding-right': '8px' } },
+                        { selector: 'node.distinguished', style: { 'border-width': 3, 'border-color': '#dbab55' } },
                         {
                             selector: 'edge',
                             style: {
@@ -153,12 +159,15 @@ export default defineComponent({
                                 'curve-style': 'straight'
                             },
                         },
+                        { selector: 'edge.descent', style: { 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'target-arrow-color': '#888' } },
+                        { selector: 'edge.marriage', style: { 'line-style': 'dashed', 'line-color': '#bc9078' } },
                     ],
                     layout: {
                         name: 'dagre',
                     },
                 });
 
+                graph = cyInstance;
                 cyInstance.center();
 
                 cyInstance.on('tap', 'node', (evt) => {

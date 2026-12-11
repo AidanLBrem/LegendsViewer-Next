@@ -7,9 +7,10 @@ namespace LegendsViewer.Backend.Legends.Various;
 public enum FamilyKind { Dynasty, Bloodline, Extended }
 public enum FamilyInheritance { Patrilineal, Matrilineal, Bilateral }
 
-public record FamilyMember(int Id, string Name, string[] Offices, bool Royal, bool CivLeader, string Relationship = "Extended relative");
-public record FamilySummary(int Id, string Name, int Size, int Monarchs, int Leaders, int Officeholders);
-public record HistoricalFamily(FamilySummary Summary, FamilyMember[] Members);
+public record FamilyMember(int Id, string Name, string[] Offices, bool Royal, bool CivLeader, int BirthYear, int DeathYear, int NotableKills, string Relationship = "Extended relative");
+public record FamilySummary(int Id, string Name, int Size, int Monarchs, int Leaders, int Officeholders, int Living);
+public record FamilyLink(int Source, int Target, bool IsMarriage);
+public record HistoricalFamily(FamilySummary Summary, FamilyMember[] Members, FamilyLink[] Links);
 
 public static class FamilyAnalysis
 {
@@ -113,6 +114,7 @@ public static class FamilyAnalysis
                 hasParent.Add(pair.Child);
             }
 
+        var recordedChildren = parentRoles.Keys.ToLookup(pair => pair.Parent, pair => pair.Child);
         var assignments = world.Entities.SelectMany(entity => entity.EntityPositionAssignments
             .Where(a => a.HistoricalFigure != null && a.PositionId >= 0)
             .Select(a => (Figure: a.HistoricalFigure!.Id, Position: new HfPosition(entity, null, null, a.PositionId, ""))))
@@ -131,8 +133,19 @@ public static class FamilyAnalysis
                 .ThenByDescending(m => m.Offices.Length).ThenBy(m => m.Id).ToArray();
             if (members.Length < 2) return;
             var summary = new FamilySummary(id, name ?? $"Family of {members[0].Name}", members.Length,
-                members.Count(m => m.Royal), members.Count(m => m.CivLeader), members.Count(m => m.Offices.Length > 0));
-            families.Add(id, new HistoricalFamily(summary, members));
+                members.Count(m => m.Royal), members.Count(m => m.CivLeader), members.Count(m => m.Offices.Length > 0),
+                members.Count(m => m.DeathYear == -1));
+            var ids = members.Select(m => m.Id).ToHashSet();
+            var links = new List<FamilyLink>();
+            foreach (var source in ids)
+            {
+                foreach (var child in recordedChildren[source])
+                    if (ids.Contains(child)) links.Add(new(source, child, false));
+                if (spouses.TryGetValue(source, out var partners))
+                    foreach (var partner in partners)
+                        if (source < partner && ids.Contains(partner)) links.Add(new(source, partner, true));
+            }
+            families.Add(id, new HistoricalFamily(summary, members, links.ToArray()));
         }
         if (kind == FamilyKind.Extended)
         {
@@ -191,6 +204,6 @@ public static class FamilyAnalysis
             offices.Add(position.Entity == null ? title : $"{title} of {position.Entity.Name}");
         }
         return new(hf.Id, string.IsNullOrWhiteSpace(hf.Name) ? $"Figure #{hf.Id}" : hf.Name,
-            offices.Order(StringComparer.OrdinalIgnoreCase).ToArray(), royal, leader);
+            offices.Order(StringComparer.OrdinalIgnoreCase).ToArray(), royal, leader, hf.BirthYear, hf.DeathYear, hf.NotableKills.Count);
     }
 }
