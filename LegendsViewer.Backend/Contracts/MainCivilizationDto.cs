@@ -16,6 +16,7 @@ public class MainCivilizationDto : WorldObjectDto
     public int? EntityPopulationCount { get; set; }
     public int? EntityPopulationMemberCount { get; set; }
     public ListItemDto? CurrentLeader { get; set; }
+    public LegendsViewer.Backend.Legends.Various.CivilizationEconomySummary? CivilizationEconomy { get; set; }
 
     public MainCivilizationDto(IWorldMapImageGenerator worldMapImageGenerator, Entity mainCivilization) : base(mainCivilization)
     {
@@ -31,5 +32,6 @@ public class MainCivilizationDto : WorldObjectDto
         EntityPopulationCount = mainCivilization.EntityPopulation?.Count;
         EntityPopulationMemberCount = mainCivilization.EntityPopulation?.Members?.Count;
         CurrentLeader = mainCivilization.CurrentLeader;
+        CivilizationEconomy = mainCivilization.CivilizationEconomy;
     }
 }

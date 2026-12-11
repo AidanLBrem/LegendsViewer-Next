@@ -28,6 +28,7 @@ public class Entity : WorldObject, IHasCoordinates
 
     // The native entity account is worldgen-only/unsaved, not reliable net worth.
     public int? AccountBalance { get; set; }
+    public CivilizationEconomySummary? CivilizationEconomy { get; set; }
 
     public CreatureInfo Race { get; set; } = CreatureInfo.Unknown;
 

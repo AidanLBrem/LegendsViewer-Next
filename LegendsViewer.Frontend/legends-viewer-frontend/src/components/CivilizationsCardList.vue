@@ -43,6 +43,11 @@
                                         v-html="'<b>' + item.currentLeader.title + ':</b> ' + item.currentLeader.subtitle">
                                     </div>
                                 </template>
+                                <div v-if="item.civilizationEconomy" class="ml-3 text-caption">
+                                    GDP proxy: {{ item.civilizationEconomy.totalWealth?.toLocaleString() ?? 'Unknown' }} ·
+                                    GDP/C proxy: {{ item.civilizationEconomy.wealthPerKnownFigure?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? 'Unknown' }}
+                                    ({{ item.civilizationEconomy.knownAccounts }}/{{ item.civilizationEconomy.livingFigures }} living figures)
+                                </div>
                                 <v-tooltip text="Current Sites">
                                     <template v-slot:activator="{ props }">
                                         <v-chip v-if="item.currentSitesCount" class="ma-2" color="primary" label

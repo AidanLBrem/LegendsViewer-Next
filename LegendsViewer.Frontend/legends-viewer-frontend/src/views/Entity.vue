@@ -51,6 +51,22 @@ const afterLists: ComputedRef<LegendLinkListData[]> = computed(() => [
             <NationCultureCard
                 v-if="store.object?.id != null && (store.object.isCiv || store.object.type?.toLowerCase() === 'civilization')"
                 :entity-id="store.object.id" />
+            <v-col v-if="store.object?.civilizationEconomy" cols="12" xl="6" lg="6" md="12">
+                <v-card title="Economy — Historical Figures" subtitle="GDP-style wealth proxies, not annual output" variant="text" prepend-icon="mdi-cash-multiple">
+                    <v-card-text>
+                        <div class="text-h6">GDP proxy: {{ store.object.civilizationEconomy.totalWealth?.toLocaleString() ?? 'Unknown' }}</div>
+                        <div class="text-h6">GDP/C proxy: {{ store.object.civilizationEconomy.wealthPerKnownFigure?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? 'Unknown' }}</div>
+                        <div>{{ store.object.civilizationEconomy.knownAccounts.toLocaleString() }} of {{ store.object.civilizationEconomy.livingFigures.toLocaleString() }} living historical figures with recorded balances.</div>
+                        <div v-if="store.object.civilizationEconomy.moneyHistoryFigures > 0" class="mt-3">
+                            <div>Recorded lifetime trade: +{{ store.object.civilizationEconomy.tradeGains.toLocaleString() }} / −{{ store.object.civilizationEconomy.tradeLosses.toLocaleString() }}</div>
+                            <div>Recorded lifetime gambling: +{{ store.object.civilizationEconomy.gamblingGains.toLocaleString() }} / −{{ store.object.civilizationEconomy.gamblingLosses.toLocaleString() }}</div>
+                        </div>
+                        <div v-else class="mt-3">Trade/gambling history not exported for these figures.</div>
+                        <div>Figures with illicit funding evidence: {{ store.object.civilizationEconomy.fundingEvidenceFigures.toLocaleString() }} (amounts unknown).</div>
+                        <div class="text-caption mt-2">Current affiliation; lifetime events may predate membership. Missing accounts are excluded from the mean. Neither event gains nor illicit evidence can be reconciled to current wealth.</div>
+                    </v-card-text>
+                </v-card>
+            </v-col>
             <v-col v-if="store.object?.accountBalance != null" cols="12" xl="4" lg="6" md="12">
                 <v-card title="Raw entity account" subtitle="World-generation field; not reliably saved" variant="text" prepend-icon="mdi-cash">
                     <v-card-text>

@@ -14806,6 +14806,7 @@ export interface components {
             ordinal?: number;
         };
         Entity: {
+            civilizationEconomy?: components['schemas']['CivilizationEconomySummary'] | null;
             /** Format: int32 */
             accountBalance?: number | null;
             /** Format: int32 */
@@ -15218,7 +15219,20 @@ export interface components {
             /** Format: int32 */
             y?: number;
         };
+        CivilizationEconomySummary: {
+            livingFigures: number;
+            knownAccounts: number;
+            totalWealth: number | null;
+            wealthPerKnownFigure: number | null;
+            moneyHistoryFigures: number;
+            tradeGains: number;
+            tradeLosses: number;
+            gamblingGains: number;
+            gamblingLosses: number;
+            fundingEvidenceFigures: number;
+        };
         MainCivilizationDto: {
+            civilizationEconomy?: components['schemas']['CivilizationEconomySummary'] | null;
             /** Format: int32 */
             id?: number;
             startDate?: string | null;

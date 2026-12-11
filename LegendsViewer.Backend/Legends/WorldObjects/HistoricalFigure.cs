@@ -164,6 +164,12 @@ public class HistoricalFigure : WorldObject
     }
 
     public int? AccountBalance { get; set; }
+    [JsonIgnore]
+    public int? AccountCivilizationId { get; set; }
+    [JsonIgnore]
+    public MoneyHistorySummary? MoneyHistory { get; set; }
+    [JsonIgnore]
+    public List<FundingEvidence> FundingEvidence { get; } = [];
 
     public List<SkillDescription> SkillDescriptions => [.. Skills.Select(SkillDictionary.LookupSkill).OrderByDescending(d => d.Points)];
 
@@ -196,6 +202,19 @@ public class HistoricalFigure : WorldObject
             var list = new List<ListItemDto>();
             if (AccountBalance is int balance)
                 list.Add(new ListItemDto { Title = "Abstract account balance", Subtitle = $"{balance:N0} (export snapshot; excludes possessions)" });
+            if (MoneyHistory is { } money)
+            {
+                list.Add(new ListItemDto { Title = "Recorded trade", Subtitle = $"Gains {money.TradeGains:N0} · losses {money.TradeLosses:N0} · {money.TradeCount:N0} events" });
+                list.Add(new ListItemDto { Title = "Recorded gambling", Subtitle = $"Gains {money.GamblingGains:N0} · losses {money.GamblingLosses:N0} · {money.GamblingCount:N0} events" });
+                foreach (var source in money.Sources.Take(10))
+                    list.Add(new ListItemDto { Title = $"{source.Kind}: {source.Location}", Subtitle = $"{source.Gains:N0} gained · {source.Losses:N0} lost · {source.Count:N0} records" });
+            }
+            if (FundingEvidence.Count > 0)
+            {
+                list.Add(new ListItemDto { Title = "Illicit funding evidence", Subtitle = $"{FundingEvidence.Count:N0} records; amounts unknown, not a proven share of balance" });
+                foreach (var item in FundingEvidence.Take(10))
+                    list.Add(new ListItemDto { Title = item.Kind, Subtitle = item.Source });
+            }
             if (!string.IsNullOrEmpty(Goal))
             {
                 list.Add(new ListItemDto

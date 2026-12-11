@@ -90,6 +90,7 @@
             Only positive balances are ranked; missing accounts are not counted as zero.
             Dynasty totals include recorded balances of living members only.
             Entity balances are world-generation-only and unsaved; treat them as experimental.
+            GDP and GDP/C proxies represent balance stocks of living affiliated figures, not production or income per year.
             If no balances appear, rerun the updated DFHack creature statistics exporter.
           </v-alert>
           <v-row>
