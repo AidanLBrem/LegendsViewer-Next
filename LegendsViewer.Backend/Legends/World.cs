@@ -92,16 +92,18 @@ public class World : IDisposable, IWorld
     public StringBuilder Log { get; } = new StringBuilder();
     public ParsingErrors ParsingErrors { get; } = new ParsingErrors();
 
-    private Dictionary<int, HistoricalFamily>? _dynasties;
-    private Dictionary<int, HistoricalFamily>? _bloodlines;
-    private Dictionary<int, HistoricalFamily>? _extendedFamilies;
-    public IReadOnlyDictionary<int, HistoricalFamily> GetFamilies(FamilyKind kind = FamilyKind.Dynasty) =>
-        kind switch
+    private readonly Dictionary<(FamilyKind, FamilyInheritance), Dictionary<int, HistoricalFamily>> _familyCache = [];
+    public IReadOnlyDictionary<int, HistoricalFamily> GetFamilies(FamilyKind kind = FamilyKind.Dynasty,
+        FamilyInheritance? inheritance = null)
+    {
+        var mode = FamilyAnalysis.ResolveInheritance(kind, inheritance);
+        lock (_familyCache)
         {
-            FamilyKind.Bloodline => _bloodlines ??= FamilyAnalysis.Calculate(this, kind),
-            FamilyKind.Extended => _extendedFamilies ??= FamilyAnalysis.Calculate(this, kind),
-            _ => _dynasties ??= FamilyAnalysis.Calculate(this, FamilyKind.Dynasty)
-        };
+            if (!_familyCache.TryGetValue((kind, mode), out var families))
+                _familyCache[(kind, mode)] = families = FamilyAnalysis.Calculate(this, kind, mode);
+            return families;
+        }
+    }
 
     private WorldRecordsDto? _cachedWorldRecords;
     private IReadOnlyList<DarkForceDto>? _cachedDarkForces;
@@ -1251,7 +1253,7 @@ public class World : IDisposable, IWorld
         MainRaces.Clear();
         Log.Clear();
         ParsingErrors.Clear();
-        _dynasties = _bloodlines = _extendedFamilies = null;
+        lock (_familyCache) _familyCache.Clear();
         _cachedWorldRecords = null;
         _cachedDarkForces = null;
     }
