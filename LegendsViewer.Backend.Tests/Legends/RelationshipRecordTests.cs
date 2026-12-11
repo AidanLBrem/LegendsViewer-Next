@@ -34,7 +34,7 @@ public class RelationshipRecordTests
             new(rival, HistoricalFigureLinkType.Lover)
         ]);
         child.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.Father));
-        otherChild.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.Mother));
+        otherChild.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.Father));
         formerSpouse.RelatedHistoricalFigures.Add(new(parent, HistoricalFigureLinkType.ExSpouse));
         world.Events.Add(new AddHfhfLink([], world)
         {
@@ -78,12 +78,12 @@ public class RelationshipRecordTests
         HistoricalFigure queen = new([], world) { Id = 8 };
         HistoricalFigure mayor = new([], world) { Id = 2 };
         world.HistoricalFigures.AddRange([queen, mayor]);
-        queen.RelatedHistoricalFigures.Add(new(mayor, HistoricalFigureLinkType.Child));
+        mayor.RelatedHistoricalFigures.Add(new(queen, HistoricalFigureLinkType.Mother));
         queen.StartPositionAssignment(null, 1, 0, "queen");
         queen.StartPositionAssignment(null, 20, 0, "queen");
         mayor.StartPositionAssignment(null, 5, 0, "mayor");
 
-        var family = world.GetFamilies().Values.Single();
+        var family = world.GetFamilies(FamilyKind.Dynasty, FamilyInheritance.Matrilineal).Values.Single();
         Assert.AreEqual(queen.Id, family.Summary.Id);
         Assert.AreEqual(1, family.Summary.Monarchs);
         Assert.AreEqual(2, family.Summary.Officeholders);
@@ -111,13 +111,52 @@ public class RelationshipRecordTests
         var bloodlines = world.GetFamilies(FamilyKind.Bloodline);
         CollectionAssert.AreEquivalent(new[] { 1, 2, 5 }, bloodlines[1].Members.Select(m => m.Id).ToArray());
         CollectionAssert.AreEquivalent(new[] { 3, 4, 5 }, bloodlines[3].Members.Select(m => m.Id).ToArray());
-        var dynasties = world.GetFamilies();
+        var dynasties = world.GetFamilies(FamilyKind.Dynasty, FamilyInheritance.Bilateral);
         CollectionAssert.AreEquivalent(new[] { 1, 2, 4, 5 }, dynasties[1].Members.Select(m => m.Id).ToArray());
         Assert.AreEqual("Married in", dynasties[1].Members.Single(m => m.Id == 4).Relationship);
         Assert.AreEqual("Founder", dynasties[1].Members.Single(m => m.Id == 1).Relationship);
         CollectionAssert.AreEquivalent(new[] { 2, 3, 4, 5, 6, 8 }, dynasties[3].Members.Select(m => m.Id).ToArray());
         var extended = world.GetFamilies(FamilyKind.Extended);
         Assert.AreEqual(8, extended.Values.Single().Summary.Size);
+    }
+
+    [TestMethod]
+    public void InheritanceFollowsParentalRoleAndDoesNotExcludeDaughtersOrSons()
+    {
+        using World world = new();
+        var people = Enumerable.Range(1, 9).Select(id => new HistoricalFigure([], world) { Id = id }).ToArray();
+        world.HistoricalFigures.AddRange(people);
+        void Link(int a, int b, HistoricalFigureLinkType type) =>
+            people[a - 1].RelatedHistoricalFigures.Add(new(people[b - 1], type));
+        // 1 and 2 are parents of son 3 and daughter 4. Each child has children.
+        Link(3, 1, HistoricalFigureLinkType.Father);
+        Link(4, 1, HistoricalFigureLinkType.Father);
+        Link(3, 2, HistoricalFigureLinkType.Mother);
+        Link(4, 2, HistoricalFigureLinkType.Mother);
+        Link(1, 2, HistoricalFigureLinkType.Spouse);
+        Link(5, 3, HistoricalFigureLinkType.Father);
+        Link(6, 4, HistoricalFigureLinkType.Mother);
+        // Generic child links must not override an explicit mother link.
+        Link(4, 6, HistoricalFigureLinkType.Child);
+        people[3].Caste = "MALE";
+        // Child-only link with a known parent caste; unknown role is bilateral only.
+        people[2].Caste = "MALE";
+        Link(3, 7, HistoricalFigureLinkType.Child);
+        Link(3, 8, HistoricalFigureLinkType.Child);
+        Link(8, 9, HistoricalFigureLinkType.Child);
+
+        var paternal = world.GetFamilies();
+        CollectionAssert.AreEquivalent(new[] { 1, 2, 3, 4, 5, 7, 8 },
+            paternal[1].Members.Select(m => m.Id).ToArray());
+        Assert.AreEqual("Married in", paternal[1].Members.Single(m => m.Id == 2).Relationship);
+        var maternal = world.GetFamilies(FamilyKind.Dynasty, FamilyInheritance.Matrilineal);
+        CollectionAssert.AreEquivalent(new[] { 1, 2, 3, 4, 6 },
+            maternal[2].Members.Select(m => m.Id).ToArray());
+        var bilateral = world.GetFamilies(FamilyKind.Bloodline);
+        CollectionAssert.AreEquivalent(new[] { 1, 3, 4, 5, 6, 7, 8, 9 },
+            bilateral[1].Members.Select(m => m.Id).ToArray());
+        Assert.AreEqual(6, world.GetFamilies(FamilyKind.Bloodline, FamilyInheritance.Patrilineal)[1].Summary.Size);
+        Assert.AreEqual(9, world.GetFamilies(FamilyKind.Extended).Values.Single().Summary.Size);
     }
 
     [DataTestMethod]
