@@ -96,6 +96,35 @@ if trade and gamble then
     if #transactions > 0 then result.money_events = transactions end
 end
 print(('Read %d trade and gambling history records'):format(#transactions))
+-- Export only the public journal and summary, never processed/baseline maps.
+-- The envelope is present even if neither script has been run.
+local inheritance = {version=1}
+local backfill = dfhack.persistent.getWorldData('legendsviewer/economy-inheritance-backfill/v1')
+if backfill then
+    inheritance.backfill = {version=backfill.version, year=backfill.year, stats=backfill.stats}
+    if backfill.account_changes and #backfill.account_changes > 0 then
+        inheritance.backfill.account_changes = backfill.account_changes
+    end
+end
+local live = dfhack.persistent.getWorldData('legendsviewer/economy-inheritance/v1')
+if live then
+    local entry = {version=live.version, mode=live.mode, enabled=live.enabled,
+        start_year=live.start_year, estates=live.estates, distributed=live.distributed,
+        retained=live.retained}
+    if live.recent and #live.recent > 0 then
+        entry.recent = {}
+        for _, row in ipairs(live.recent) do
+            local estate = {hf_id=row.hf_id, death_year=row.death_year, death_seconds=row.death_seconds,
+                estate_amount=row.estate, distributed=row.distributed, retained=row.retained}
+            if row.recipients and #row.recipients > 0 then estate.recipients = row.recipients end
+            entry.recent[#entry.recent+1] = estate
+        end
+    end
+    inheritance.live = entry
+end
+result.inheritance = inheritance
+print(('Inheritance export: historical backfill %s; live %s'):format(
+    backfill and 'applied' or 'not applied', live and live.mode or 'not initialized'))
 local file, err = io.open(path, 'w')
 if not file then qerror(tostring(err)) end
 file:write(json.encode(result))
