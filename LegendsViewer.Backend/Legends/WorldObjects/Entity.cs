@@ -26,6 +26,9 @@ public class Entity : WorldObject, IHasCoordinates
     [JsonIgnore]
     public Dictionary<string, string> ExportedEthics { get; } = [];
 
+    // The native entity account is worldgen-only/unsaved, not reliable net worth.
+    public int? AccountBalance { get; set; }
+
     public CreatureInfo Race { get; set; } = CreatureInfo.Unknown;
 
     [JsonIgnore]

@@ -51,6 +51,14 @@ const afterLists: ComputedRef<LegendLinkListData[]> = computed(() => [
             <NationCultureCard
                 v-if="store.object?.id != null && (store.object.isCiv || store.object.type?.toLowerCase() === 'civilization')"
                 :entity-id="store.object.id" />
+            <v-col v-if="store.object?.accountBalance != null" cols="12" xl="4" lg="6" md="12">
+                <v-card title="Raw entity account" subtitle="World-generation field; not reliably saved" variant="text" prepend-icon="mdi-cash">
+                    <v-card-text>
+                        <div class="text-h5">{{ store.object.accountBalance.toLocaleString() }}</div>
+                        Not total civilization wealth. Zero can reflect world-generation data lost on reload.
+                    </v-card-text>
+                </v-card>
+            </v-col>
             <v-col v-if="showPopulation" cols="12" xl="6" lg="6" md="12">
                 <EntityPopulationCard
                     :populations="store.object?.populations"

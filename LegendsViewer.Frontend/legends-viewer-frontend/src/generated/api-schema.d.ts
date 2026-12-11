@@ -14807,6 +14807,8 @@ export interface components {
         };
         Entity: {
             /** Format: int32 */
+            accountBalance?: number | null;
+            /** Format: int32 */
             id?: number;
             name?: string | null;
             type?: string | null;
@@ -15034,6 +15036,8 @@ export interface components {
         /** @enum {string} */
         HfState: "Unknown" | "None" | "Settled" | "Wandering" | "Scouting" | "Snatcher" | "Refugee" | "Thief" | "Hunting" | "Visiting";
         HistoricalFigure: {
+            /** Format: int32 */
+            accountBalance?: number | null;
             /** Format: int32 */
             id?: number;
             icon?: string | null;

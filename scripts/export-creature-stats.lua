@@ -51,6 +51,29 @@ for _, hf in ipairs(df.global.world.history.figures) do
     end
 end
 if #equipment > 0 then result.equipment_profiles = equipment end
+-- Account balances are abstract funds, not the value of physical possessions.
+-- Entity accounts are documented as worldgen-only/unsaved; export raw values
+-- for inspection, not as a reliable measure of civilization net worth.
+local personal, entities = {}, {}
+local function read_balance(read)
+    local ok, value = pcall(read)
+    if ok and type(value) == 'number' and value == math.floor(value) then return value end
+    return nil
+end
+for _, hf in ipairs(df.global.world.history.figures) do
+    local skills = hf.info and hf.info.skills
+    if skills then
+        local value = read_balance(function() return skills.account_balance end)
+        if value ~= nil then table.insert(personal, {hf_id = hf.id, balance = value}) end
+    end
+end
+for _, entity in ipairs(df.global.world.entities.all) do
+    local value = read_balance(function() return entity.account end)
+    if value ~= nil then table.insert(entities, {entity_id = entity.id, balance = value}) end
+end
+if #personal > 0 then result.personal_accounts = personal end
+if #entities > 0 then result.entity_accounts = entities end
+print(('Read %d personal and %d raw entity accounts (worldgen-only/unsaved)'):format(#personal, #entities))
 local file, err = io.open(path, 'w')
 if not file then qerror(tostring(err)) end
 file:write(json.encode(result))
