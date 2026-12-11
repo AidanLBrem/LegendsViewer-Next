@@ -89,6 +89,41 @@ public static class IndividualCombatStrength
         return new((long)(points.Material * fraction), (long)(points.Defensive * fraction));
     }
 
+    // Export-time estimate: recorded material data instead of the assumed 10-point proxy.
+    // Rebuild IP from exported skills: native cache fields can be stale or -1.
+    // Do not use this method for past battles, whose equipment is not recorded.
+    public static double ExportEstimate(double casteRating, HistoricalFigure figure)
+    {
+        var p = figure.EquipmentProfile;
+        var points = Points(figure.Skills);
+        if (p == null || (!p.SpecificItems && p.MaterialBonus < 0))
+            return Estimate(casteRating, points);
+        long equipment;
+        if (p.SpecificItems)
+        {
+            if (p.Slots == null || p.Slots.Length != 13) return Estimate(casteRating, points);
+            var ip = figure.Skills.GroupBy(s => s.Name.Replace(' ', '_'), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => (long)Math.Max(0, g.Max(s => s.Points)), StringComparer.OrdinalIgnoreCase);
+            long Contribution(HistoricalEquipmentSlot slot) =>
+                Math.Max(0L, slot.MaterialStrength) * SkillFactor(ip.GetValueOrDefault(slot.Category)) / 40;
+            equipment = p.Slots.Where(s => s.Category is not ("SHIELD" or "ARMOR"))
+                .Select(Contribution).DefaultIfEmpty(0).Max()
+                + p.Slots.Where(s => s.Category is "SHIELD" or "ARMOR").Sum(Contribution);
+        }
+        else
+        {
+            long material = p.MaterialBonus;
+            if (p.UseAverageQuality && p.AverageQuality > 0)
+            {
+                material = Math.Max(10, material);
+                if (p.AverageQuality <= 5) material = material * (5 + p.AverageQuality) / 5;
+            }
+            equipment = material * SkillFactor(points.Material) / 40;
+        }
+        double rating = Math.Floor((casteRating + equipment) * SkillFactor(points.Defensive) / 40);
+        return p.ProfessionId switch { 103 => Math.Floor(rating / 10), 104 => Math.Floor(rating / 100), _ => rating };
+    }
+
     public static double Estimate(double casteRating, SkillPoints points)
     {
         // Only add the training increment over assumed untrained equipment.

@@ -20,8 +20,39 @@ for raceIndex, creature in ipairs(df.global.world.raws.creatures.all) do
     end
     table.insert(result.creatures, entry)
 end
+-- Historical figures retain an abstract inventory profile even when no unit is loaded.
+-- Do not read inactive specific-item arrays or interpret cached IP as up-to-date.
+local equipment = {}
+for _, hf in ipairs(df.global.world.history.figures) do
+    local p = hf.info and hf.info.books
+    if p then
+        local entry = {
+            hf_id = hf.id, profession_id = hf.profession,
+            specific_items = p.flags.specific_items,
+            use_average_equipment_quality = p.flags.use_average_equipment_quality,
+            use_mythical_substances = p.flags.use_mythical_substances,
+            material_bonus = p.army_strength_material_bonus,
+            average_quality = p.average_equipment_quality,
+            equip_add = p.equip_add,
+            cached_material_ip = hf.gen_material_skill_ip_sum,
+            cached_defensive_ip = hf.defensive_skill_ip_sum
+        }
+        if entry.specific_items then
+            entry.slots = {}
+            for i = 0, 12 do
+                table.insert(entry.slots, {
+                    category = df.inventory_profile_skill_type[i],
+                    material_strength = p.invp_mat_strength[i],
+                    cached_skill_ip = p.invp_skill_ip[i]
+                })
+            end
+        end
+        table.insert(equipment, entry)
+    end
+end
+if #equipment > 0 then result.equipment_profiles = equipment end
 local file, err = io.open(path, 'w')
 if not file then qerror(tostring(err)) end
 file:write(json.encode(result))
 file:close()
-print(('Exported %d creature raws to %s'):format(#result.creatures, path))
+print(('Exported %d creature raws and %d historical figure equipment profiles to %s'):format(#result.creatures, #equipment, path))

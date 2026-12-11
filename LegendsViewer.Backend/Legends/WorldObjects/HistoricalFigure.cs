@@ -137,6 +137,32 @@ public class HistoricalFigure : WorldObject
 
     [JsonIgnore]
     public List<Skill> Skills { get; set; } = [];
+    [JsonIgnore]
+    public HistoricalEquipmentProfile? EquipmentProfile { get; set; }
+
+    public List<ListItemDto> EquipmentProfileList
+    {
+        get
+        {
+            var p = EquipmentProfile;
+            if (p == null) return [];
+            var rows = new List<ListItemDto>
+            {
+                new() { Title = "Profile type", Subtitle = p.SpecificItems ? "Specific equipment categories" : "Generic equipment" },
+                new() { Title = "Material bonus", Subtitle = p.MaterialBonus.ToString() },
+                new() { Title = "Average equipment quality", Subtitle = p.UseAverageQuality ? p.AverageQuality.ToString() : "Not applied by profile" },
+                new() { Title = "Mythical substances flag", Subtitle = p.UseMythicalSubstances ? "Set" : "Not set" },
+                new() { Title = "Raw equipment addition (meaning unverified)", Subtitle = p.EquipAdd.ToString() }
+            };
+            if (p.SpecificItems && p.Slots != null)
+                foreach (var slot in p.Slots.Where(s => s.MaterialStrength > 0))
+                    rows.Add(new() { Title = slot.Category, Subtitle = $"Material strength: {slot.MaterialStrength:N0}" });
+            if (IndividualCombatStrength.SupportsEstimate(this) && Race?.NativeForCaste(Caste) is > 0)
+                rows.Add(new() { Title = "Equipment-aware combat estimate", Subtitle = $"{IndividualCombatStrength.ExportEstimate(Race.NativeForCaste(Caste)!.Value, this):N0} (adult caste base; export-time profile)" });
+            return rows;
+        }
+    }
+
     public List<SkillDescription> SkillDescriptions => [.. Skills.Select(SkillDictionary.LookupSkill).OrderByDescending(d => d.Points)];
 
     public List<VagueRelationship> VagueRelationships { get; set; } = [];
