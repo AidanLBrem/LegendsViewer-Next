@@ -105,6 +105,7 @@ public class World : IDisposable, IWorld
         }
     }
 
+    public InheritanceRecords? Inheritance { get; private set; }
     private WorldRecordsDto? _cachedWorldRecords;
     private IReadOnlyList<DarkForceDto>? _cachedDarkForces;
     public IReadOnlyList<DarkForceDto> GetOrComputeDarkForces() =>
@@ -205,6 +206,16 @@ public class World : IDisposable, IWorld
                     catch (System.Text.Json.JsonException ex)
                     {
                         Log.AppendLine($"Account import skipped: {ex.Message}");
+                    }
+                    try
+                    {
+                        Inheritance = InheritanceRecords.Read(statsJson);
+                        Log.AppendLine(Inheritance == null ? "Inheritance data not present in sidecar." :
+                            $"Imported inheritance: backfill {(Inheritance.Backfill != null ? "applied" : "not applied")}, live {Inheritance.Live?.Mode ?? "not initialized"}.");
+                    }
+                    catch (System.Text.Json.JsonException ex)
+                    {
+                        Log.AppendLine($"Inheritance import skipped: {ex.Message}");
                     }
                 }
                 catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
@@ -1274,6 +1285,7 @@ public class World : IDisposable, IWorld
         Log.Clear();
         ParsingErrors.Clear();
         lock (_familyCache) _familyCache.Clear();
+        Inheritance = null;
         _cachedWorldRecords = null;
         _cachedDarkForces = null;
     }
