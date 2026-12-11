@@ -18,7 +18,7 @@
         <p class="mb-4">{{ descriptions[kind] }} {{ kind === 'extended' ? '' : inheritanceDescriptions[inheritance] }} Office counts include past holders and count each person once.</p>
         <v-row>
           <v-col cols="12" :sm="kind === 'extended' ? 4 : 3"><v-select :model-value="kind" :items="kinds" label="Family type" hide-details @update:model-value="setKind" /></v-col>
-          <v-col v-if="kind !== 'extended'" cols="12" :sm="kind === 'extended' ? 4 : 3"><v-select :model-value="inheritance" :items="inheritanceOptions" label="Inheritance" hide-details @update:model-value="setInheritance" /></v-col>
+          <v-col v-if="kind !== 'extended'" cols="12" sm="3"><v-select :model-value="inheritance" :items="inheritanceOptions" label="Inheritance" hide-details @update:model-value="setInheritance" /></v-col>
           <v-col cols="12" :sm="kind === 'extended' ? 4 : 3"><v-text-field v-model="search" label="Find a family by name" clearable hide-details /></v-col>
           <v-col cols="12" :sm="kind === 'extended' ? 4 : 3"><v-select v-model="filter" :items="filters" label="Show families" hide-details /></v-col>
         </v-row>
