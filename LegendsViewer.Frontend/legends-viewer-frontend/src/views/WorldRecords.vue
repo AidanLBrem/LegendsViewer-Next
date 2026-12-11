@@ -85,6 +85,13 @@
           :key="cat.id"
           :value="cat.id"
         >
+          <v-alert v-if="cat.id === 'wealth'" type="info" variant="tonal" class="mb-4">
+            Accounts are abstract funds at export time, not assets, lifetime earnings, or historical wealth.
+            Only positive balances are ranked; missing accounts are not counted as zero.
+            Dynasty totals include recorded balances of living members only.
+            Entity balances are world-generation-only and unsaved; treat them as experimental.
+            If no balances appear, rerun the updated DFHack creature statistics exporter.
+          </v-alert>
           <v-row>
             <v-col
               v-for="card in cat.cards"

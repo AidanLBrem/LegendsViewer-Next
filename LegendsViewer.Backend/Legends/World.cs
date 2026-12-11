@@ -197,6 +197,15 @@ public class World : IDisposable, IWorld
                     {
                         Log.AppendLine($"Equipment profile import skipped: {ex.Message}");
                     }
+                    try
+                    {
+                        var accounts = WealthImport.Apply(statsJson, HistoricalFigures, Entities);
+                        Log.AppendLine($"Imported {accounts.Personal} personal accounts and {accounts.Entities} raw entity accounts (worldgen-only/unsaved).");
+                    }
+                    catch (System.Text.Json.JsonException ex)
+                    {
+                        Log.AppendLine($"Account import skipped: {ex.Message}");
+                    }
                 }
                 catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
                 {

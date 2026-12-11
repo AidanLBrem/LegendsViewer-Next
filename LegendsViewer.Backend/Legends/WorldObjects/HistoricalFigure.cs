@@ -163,6 +163,8 @@ public class HistoricalFigure : WorldObject
         }
     }
 
+    public int? AccountBalance { get; set; }
+
     public List<SkillDescription> SkillDescriptions => [.. Skills.Select(SkillDictionary.LookupSkill).OrderByDescending(d => d.Points)];
 
     public List<VagueRelationship> VagueRelationships { get; set; } = [];
@@ -192,6 +194,8 @@ public class HistoricalFigure : WorldObject
         get
         {
             var list = new List<ListItemDto>();
+            if (AccountBalance is int balance)
+                list.Add(new ListItemDto { Title = "Abstract account balance", Subtitle = $"{balance:N0} (export snapshot; excludes possessions)" });
             if (!string.IsNullOrEmpty(Goal))
             {
                 list.Add(new ListItemDto
