@@ -185,8 +185,18 @@ public class World : IDisposable, IWorld
             {
                 try
                 {
-                    int imported = CreatureStatsImport.Apply(await File.ReadAllTextAsync(statsFile), CreatureInfos);
+                    string statsJson = await File.ReadAllTextAsync(statsFile);
+                    int imported = CreatureStatsImport.Apply(statsJson, CreatureInfos);
                     Log.AppendLine($"Imported DFHack creature statistics for {imported} races.");
+                    try
+                    {
+                        int profiles = HistoricalEquipmentImport.Apply(statsJson, HistoricalFigures);
+                        Log.AppendLine($"Imported {profiles} historical figure equipment profiles.");
+                    }
+                    catch (System.Text.Json.JsonException ex)
+                    {
+                        Log.AppendLine($"Equipment profile import skipped: {ex.Message}");
+                    }
                 }
                 catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
                 {

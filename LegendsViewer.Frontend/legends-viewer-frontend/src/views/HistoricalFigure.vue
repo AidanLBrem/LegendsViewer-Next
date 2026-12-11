@@ -46,6 +46,7 @@ const getByRank = (subrank: string) => {
 
 const preBeforeLists: ComputedRef<LegendLinkListData[]> = computed(() => [
     { title: 'Profile Overview', items: store.object?.miscList ?? [], icon: "mdi-account-details-outline", subtitle: "A summary of significant details and personal traits" },
+    { title: 'Equipment', items: store.object?.equipmentProfileList ?? [], icon: "mdi-shield-sword-outline", subtitle: "Abstract equipment recorded at export; not a historical battle loadout" },
 ]);
 
 const beforeLists: ComputedRef<LegendLinkListData[]> = computed(() => [
