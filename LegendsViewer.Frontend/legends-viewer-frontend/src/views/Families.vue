@@ -5,14 +5,8 @@
       <v-alert v-if="error" type="error" variant="tonal">{{ error }}</v-alert>
       <v-progress-linear v-else-if="loading" indeterminate />
       <template v-else-if="family">
-        <p v-if="kind !== 'extended'" class="mb-2 text-medium-emphasis">{{ inheritanceLabels[inheritance] }} descent</p>
-        <p class="mb-4">{{ family.summary.size }} recorded members · {{ family.summary.monarchs }} monarchs ·
-          {{ family.summary.leaders }} civilization leaders · {{ family.summary.officeholders }} officeholders</p>
-        <v-text-field v-model="memberSearch" label="Find a member or office" clearable hide-details />
-        <v-data-table :headers="memberHeaders" :items="family.members" :search="memberSearch || ''" :items-per-page="25">
-          <template #item.name="{ item }"><router-link :to="`/hf/${item.id}`">{{ item.name }}</router-link></template>
-          <template #item.offices="{ item }">{{ item.offices.join(' · ') || '—' }}</template>
-        </v-data-table>
+        <FamilyDetail :members="family.members" :links="family.links" :living="family.summary.living"
+          :descent="kind === 'extended' ? undefined : inheritanceLabels[inheritance]" />
       </template>
       <template v-else>
         <p class="mb-4">{{ descriptions[kind] }} {{ kind === 'extended' ? '' : inheritanceDescriptions[inheritance] }} Office counts include past holders and count each person once.</p>
@@ -34,11 +28,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import FamilyDetail, { type FamilyMember, type FamilyLink } from '../components/FamilyDetail.vue'
 import { API_BASE_URL } from '../apiClient'
 import { useWorldStore } from '../stores/worldStore'
 
-interface Summary { id: number; name: string; size: number; monarchs: number; leaders: number; officeholders: number }
-interface Family { summary: Summary; members: { id: number; name: string; offices: string[]; relationship: string }[] }
+interface Summary { id: number; name: string; size: number; monarchs: number; leaders: number; officeholders: number; living: number }
+interface Family { summary: Summary; members: FamilyMember[]; links: FamilyLink[] }
 
 const route = useRoute()
 const router = useRouter()
@@ -84,17 +79,15 @@ const world = useWorldStore()
 const families = ref<Summary[]>([])
 const family = ref<Family>()
 const search = ref('')
-const memberSearch = ref('')
 const filter = ref<'all' | 'monarchs' | 'leaders' | 'officeholders'>('all')
 const filters = [
   { title: 'All families', value: 'all' }, { title: 'Royal families', value: 'monarchs' },
   { title: 'Civilization leaders', value: 'leaders' }, { title: 'Officeholding families', value: 'officeholders' }
 ]
 const headers = [
-  { title: 'Family', key: 'name' }, { title: 'Members', key: 'size' }, { title: 'Monarchs', key: 'monarchs' },
+  { title: 'Family', key: 'name' }, { title: 'Members', key: 'size' }, { title: 'Living', key: 'living' }, { title: 'Monarchs', key: 'monarchs' },
   { title: 'Civilization leaders', key: 'leaders' }, { title: 'Officeholders', key: 'officeholders' }
 ]
-const memberHeaders = [{ title: 'Member', key: 'name' }, { title: 'Membership', key: 'relationship' }, { title: 'Recorded offices', key: 'offices' }]
 const defaultSort = [{ key: 'monarchs', order: 'desc' as const }, { key: 'leaders', order: 'desc' as const },
   { key: 'officeholders', order: 'desc' as const }, { key: 'size', order: 'desc' as const }]
 const filtered = computed(() => families.value.filter(f =>
@@ -108,7 +101,6 @@ watch([() => route.params.id, () => world.world, kind, inheritance], async ([id,
   loading.value = true
   error.value = ''
   family.value = undefined
-  memberSearch.value = ''
   try {
     const url = new URL(id ? `api/World/families/${encodeURIComponent(String(id))}` : 'api/World/families', API_BASE_URL)
     url.searchParams.set('kind', familyKind)
