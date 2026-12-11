@@ -136,7 +136,7 @@ public static class WorldRecordsCalculator
                 {
                     Rank = card.Entries.Count + 1, Id = f.Id, ObjectType = "families", Name = f.Name,
                     NumericValue = score(f), Value = $"{score(f):N0} {metric}",
-                    Subtitle = $"{f.Size:N0} members · {f.Monarchs:N0} monarchs · {f.Officeholders:N0} officeholders"
+                    Subtitle = $"{f.Size:N0} members · {f.Monarchs:N0} monarchs · {f.Officeholders:N0} officeholders · Patrilineal"
                 });
             return card;
         }
