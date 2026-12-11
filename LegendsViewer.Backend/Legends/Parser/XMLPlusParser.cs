@@ -100,6 +100,22 @@ public class XmlPlusParser : XmlParser
             return;
         }
 
+        // Some historical events exist only in legends_plus. Consume earlier IDs
+        // before the base event so world.GetEvent's binary search remains valid.
+        if (xmlParserSection == Section.Events)
+        {
+            var baseId = GetPropertyByName(existingProperties, "id")?.ValueAsInt();
+            while (CurrentSection == Section.Events && _currentItem != null &&
+                   GetPropertyByName(_currentItem, "id")?.ValueAsInt() is int plusId &&
+                   baseId.HasValue && plusId < baseId.Value)
+            {
+                if (plusId >= 0) AddItemToWorld(_currentItem);
+                _currentItem = null;
+                await ParseAsync();
+            }
+            if (CurrentSection != xmlParserSection) return;
+        }
+
         if (_currentItem != null)
         {
             Property? id = GetPropertyByName(existingProperties, "id");
@@ -147,6 +163,14 @@ public class XmlPlusParser : XmlParser
                             existingProperties.Add(property);
                             continue;
                         }
+                        // These are repeated references, not scalar fields. Overwriting
+                        // the first reference drops battle events and child chronicles.
+                        if (CurrentSection == Section.EventCollections && property.Name is ("event" or "eventcol"))
+                        {
+                            if (!existingProperties.Any(p => p.Name == property.Name && p.Value == property.Value))
+                                existingProperties.Add(property);
+                            continue;
+                        }
                         Property? matchingProperty = GetPropertyByName(existingProperties, property.Name);
                         if (CurrentSection == Section.Events && matchingProperty != null &&
                             (matchingProperty.Name == "type" || matchingProperty.Name == "state" ||
@@ -187,6 +211,18 @@ public class XmlPlusParser : XmlParser
                 _currentItem = null;
                 await ParseAsync();
             }
+        }
+    }
+
+    // Finish the supplemental event section before base collections resolve IDs.
+    public async Task FinishEventsAsync()
+    {
+        while (CurrentSection == Section.Events && _currentItem != null)
+        {
+            if (GetPropertyByName(_currentItem, "id")?.ValueAsInt() is int id && id >= 0)
+                AddItemToWorld(_currentItem);
+            _currentItem = null;
+            await ParseAsync();
         }
     }
 

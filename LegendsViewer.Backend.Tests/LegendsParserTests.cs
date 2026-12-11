@@ -7,6 +7,43 @@ namespace LegendsViewer.Backend.Tests;
 public class LegendsParserTests
 {
     [TestMethod]
+    public async Task ImportsSupplementOnlyTacticsBeforeResolvingBattleReferences()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            string xml = Path.Combine(directory.FullName, "base.xml");
+            string plus = Path.Combine(directory.FullName, "plus.xml");
+            File.WriteAllText(xml, """
+                <df_world><historical_events>
+                <historical_event><id>1</id><year>1</year><type>tactical situation</type></historical_event>
+                <historical_event><id>3</id><year>1</year><type>tactical situation</type></historical_event>
+                </historical_events><historical_event_collections>
+                <historical_event_collection><id>1</id><type>battle</type><name>test battle</name><event>1</event><event>3</event></historical_event_collection>
+                </historical_event_collections></df_world>
+                """);
+            File.WriteAllText(plus, """
+                <df_world><historical_events>
+                <historical_event><id>2</id><year>1</year><type>tactical situation</type><a_tactics_roll>85</a_tactics_roll><d_tactics_roll>45</d_tactics_roll></historical_event>
+                <historical_event><id>4</id><year>1</year><type>tactical situation</type></historical_event>
+                </historical_events><historical_event_collections>
+                <historical_event_collection><id>1</id><type>battle</type><event>2</event><event>4</event><event>3</event></historical_event_collection>
+                </historical_event_collections></df_world>
+                """);
+            using var world = new World();
+            var parser = new LegendsViewer.Backend.Legends.Parser.XmlParser(world, xml, plus);
+            await parser.ParseAsync();
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, world.Events.Select(e => e.Id).ToArray());
+            var battle = world.Battles.Single();
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, battle.DisplayEvents.Select(e => e.Id).ToArray());
+            Assert.AreEqual(4, battle.EventCount);
+            StringAssert.Contains(world.GetEvent(2)!.Print(true, battle), "outmaneuvered");
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [TestMethod]
     public async Task LoadsEthicsForMatchingExportAndEntity()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

@@ -116,7 +116,7 @@ public abstract class WorldObjectGenericController<T>(IWorldObjectRepository<T> 
             return BadRequest("Page number and page size must be greater than zero.");
         }
 
-        var filteredEvents = item.Events.Where(e => e.MatchesFilterCriteria(filter));
+        var filteredEvents = item.DisplayEvents.Where(e => e.MatchesFilterCriteria(filter));
 
         // Get total number of elements
         int totalElements = filteredEvents.Count();
@@ -208,7 +208,7 @@ public abstract class WorldObjectGenericController<T>(IWorldObjectRepository<T> 
             Label = "Events per Year"
         };
 
-        var filteredEvents = item.Events.Where(e => e.MatchesFilterCriteria(filter));
+        var filteredEvents = item.DisplayEvents.Where(e => e.MatchesFilterCriteria(filter));
 
         // Group by year and count events per year
         var eventCounts = filteredEvents
@@ -257,7 +257,7 @@ public abstract class WorldObjectGenericController<T>(IWorldObjectRepository<T> 
         };
 
         // Group by type and count events per type (unfiltered so type selection popup retains all types)
-        var eventCounts = item.Events
+        var eventCounts = item.DisplayEvents
             .GroupBy(e => e.Type)
             .ToDictionary(g => g.Key, g => g.Count());
 

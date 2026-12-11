@@ -240,6 +240,9 @@ public class Battle : EventCollection, IHasComplexSubtype
 
     public List<string> NotableDeathLinks => NotableDeaths.ConvertAll(x => x.ToLink(true, this));
 
+    [JsonIgnore]
+    public override IReadOnlyList<WorldEvent> DisplayEvents => GetSubEvents().DistinctBy(e => e.Id).ToList();
+
     public List<ListItemDto> CommandEvents
     {
         get

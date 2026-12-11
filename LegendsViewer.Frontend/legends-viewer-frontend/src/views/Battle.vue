@@ -63,16 +63,6 @@ const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
                     </v-card-text>
                 </v-card>
             </v-col>
-            <v-col v-if="store.object?.commandEvents?.length" cols="12">
-                <v-card title="Battle command events" variant="text">
-                    <v-card-text class="command-events">
-                        <div v-for="(event, index) in store.object.commandEvents" :key="index" class="mb-3">
-                            <div v-html="event.title" />
-                            <div class="text-caption">{{ event.subtitle }}</div>
-                        </div>
-                    </v-card-text>
-                </v-card>
-            </v-col>
             <v-col v-if="store.object?.attackerInitialArmyByRace?.labels?.length"
                 cols="12" xl="4" lg="6" md="12">
                 <ArmyCompositionCard
@@ -137,6 +127,4 @@ const lists: ComputedRef<LegendLinkListData[]> = computed(() => [
     </WorldObjectPage>
 </template>
 
-<style scoped>
-.command-events { max-height: 24rem; overflow-y: auto; }
-</style>
+<style scoped></style>

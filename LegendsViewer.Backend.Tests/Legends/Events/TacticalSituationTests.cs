@@ -98,6 +98,27 @@ public class TacticalSituationTests
     }
 
     [TestMethod]
+    public void SharedBattleEventsIncludeNestedTacticsExactlyOnce()
+    {
+        var world = _mockWorld.Object;
+        LegendsViewer.Backend.Legends.WorldObject battle = new LegendsViewer.Backend.Legends.EventCollections.Battle([], world);
+        var child = new LegendsViewer.Backend.Legends.EventCollections.Battle([], world);
+        var tactics = new TacticalSituation([], world)
+        {
+            Id = 10, Type = "tactical situation", AttackerTactician = _attackerTactician,
+            DefenderTactician = _defenderTactician, AttackerTacticsRoll = 85, DefenderTacticsRoll = 45
+        };
+        var engagement = new FieldBattle([], world) { Id = 11, Type = "field battle" };
+        child.Events.AddRange([tactics, engagement]);
+        battle.EventCollections.Add(child);
+        battle.Events.Add(tactics);
+        Assert.AreEqual(2, battle.EventCount);
+        Assert.AreEqual(2, battle.DisplayEvents.Count);
+        StringAssert.Contains(battle.DisplayEvents.OfType<TacticalSituation>().Single().Print(true, battle), "outmaneuvered");
+        StringAssert.Contains(battle.DisplayEvents.OfType<TacticalSituation>().Single().Print(true, battle), "[85]");
+    }
+
+    [TestMethod]
     public void BattleCommandEventsKeepTiesAndMissingRollsDistinct()
     {
         var world = _mockWorld.Object;
