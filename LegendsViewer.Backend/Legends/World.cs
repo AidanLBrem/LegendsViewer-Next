@@ -199,7 +199,7 @@ public class World : IDisposable, IWorld
                     }
                     try
                     {
-                        var accounts = WealthImport.Apply(statsJson, HistoricalFigures, Entities);
+                        var accounts = WealthImport.Apply(statsJson, HistoricalFigures, Entities, id => GetSite(id)?.Name, id => GetEntity(id)?.Name);
                         Log.AppendLine($"Imported {accounts.Personal} personal accounts and {accounts.Entities} raw entity accounts (worldgen-only/unsaved).");
                     }
                     catch (System.Text.Json.JsonException ex)

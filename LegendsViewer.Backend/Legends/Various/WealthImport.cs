@@ -5,7 +5,8 @@ namespace LegendsViewer.Backend.Legends.Various;
 
 public static class WealthImport
 {
-    public static (int Personal, int Entities) Apply(string json, IEnumerable<HistoricalFigure> figures, IEnumerable<Entity> entities)
+    public static (int Personal, int Entities) Apply(string json, IEnumerable<HistoricalFigure> figures, IEnumerable<Entity> entities,
+        Func<int, string?>? siteName = null, Func<int, string?>? entityName = null)
     {
         using var doc = JsonDocument.Parse(json);
         // Validate both collections before assigning any data. Older sidecars omit them.
@@ -35,7 +36,7 @@ public static class WealthImport
                 entity.AccountBalance = balance;
                 groups++;
             }
-        MoneyHistory.Apply(transactions, figures);
+        MoneyHistory.Apply(transactions, figures, siteName, entityName);
         return (people, groups);
     }
 

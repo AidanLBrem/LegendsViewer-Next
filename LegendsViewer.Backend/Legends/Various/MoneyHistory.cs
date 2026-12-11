@@ -36,22 +36,31 @@ public static class MoneyHistory
         return events;
     }
 
-    public static void Apply(MoneyEvent[]? events, IEnumerable<HistoricalFigure> figures)
+    private static readonly MoneyHistorySummary Empty = new(0, 0, 0, 0, 0, 0, []);
+
+    public static void Apply(MoneyEvent[]? events, IEnumerable<HistoricalFigure> figures,
+        Func<int, string?>? siteName = null, Func<int, string?>? entityName = null)
     {
         if (events == null) return;
         var lookup = events.ToLookup(e => e.FigureId!.Value);
         foreach (var figure in figures)
         {
             var rows = lookup[figure.Id].ToArray();
+            if (rows.Length == 0)
+            {
+                figure.MoneyHistory = Empty;
+                continue;
+            }
             var trade = rows.Where(e => e.Kind == "trade").ToArray();
             var gamble = rows.Where(e => e.Kind == "gambling").ToArray();
             static long Gains(IEnumerable<MoneyEvent> entries) => entries.Sum(e => Math.Max(0, e.Delta!.Value));
             static long Losses(IEnumerable<MoneyEvent> entries) => entries.Sum(e => Math.Max(0, -e.Delta!.Value));
-            string Site(int? id) => id is >= 0 ? $"site #{id}" : "unknown site";
+            string Site(int? id) => id is >= 0 ? siteName?.Invoke(id.Value) ?? $"site #{id}" : "unknown site";
+            string Entity(int id) => entityName?.Invoke(id) ?? $"entity #{id}";
             var sources = rows.GroupBy(e => (e.Kind, e.SourceSiteId, e.DestinationSiteId, e.EntityId))
                 .Select(g => new MoneySource(g.Key.Kind,
                     Site(g.Key.SourceSiteId) + (g.Key.Kind == "trade" ? $" → {Site(g.Key.DestinationSiteId)}" : "") +
-                    (g.Key.EntityId is >= 0 ? $" · entity #{g.Key.EntityId}" : ""),
+                    (g.Key.EntityId is >= 0 ? $" · {Entity(g.Key.EntityId.Value)}" : ""),
                     Gains(g), Losses(g), g.Count()))
                 .OrderByDescending(g => g.Gains).ThenByDescending(g => g.Losses).ToArray();
             figure.MoneyHistory = new(Gains(trade), Losses(trade), trade.Length,
