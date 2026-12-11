@@ -30,7 +30,9 @@ To resume after a restart, run economy-inheritance resume. Alternatively, add th
 * World-specific progress, totals and the most recent 100 estate records use dfhack.persistent.saveWorldData; DFHack writes it alongside the normal game save. No separate external ledger is required. Normal save/restore should keep both balances and progress together; crash/interrupted save and interactions with other mods remain untested. Audit mode stores only observation state, not balance changes.
 * No assumption that native DF never transfers wealth is made: the script reads the remaining positive balance. If DF has already reduced an estate, only what remains is eligible.
 
-Existing export-creature-stats.lua will pick up changed account balances on the next export. The inheritance journal is not yet imported into LegendsViewer.
+## Verify in LegendsViewer
+
+Install the updated export-creature-stats.lua and rerun it with the exact Legends export prefix followed by -creature-stats.json, then reload that Legends export in the viewer. Open World Records → Inheritance. The exporter reads the existing world marker; do not repeat the backfill. Missing export, not applied, applied with zero transfers, and applied with transfers are distinct. The backfill card reports net living receipts, transfer hops, account changes, and conservation; older markers have no individual historical entries. New backfills retain a sample of the 100 largest net gains and 100 largest net decreases, not a complete transfer ledger. The live section shows the current mode's totals and up to 100 recent estate records. An enabled saved configuration does not prove that a timer is currently running. Audit figures are proposals, not money transferred.
 
 ## Sources and validation
 
