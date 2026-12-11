@@ -146,7 +146,7 @@ public static class WorldRecordsCalculator
             FamilyCard("political_families", "Dynasties With the Most Officeholders", "officeholders", f => f.Officeholders)
         ]);
 
-        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory, WealthRecords.Calculate(world)];
+        dto.Categories = [warfareCategory, sovereignsCategory, loreCategory, intrigueCategory, longevityCategory, relationshipsCategory, artifactCategory, geographyCategory, WealthRecords.Calculate(world), InheritanceRecords.Calculate(world)];
 
         // Every historical figure card can display descriptions, regardless
         // of the metric that brought the figure into the Hall of Fame.
